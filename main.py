@@ -2,11 +2,16 @@ import json
 from pathlib import Path
 from market import collect
 from analysis import forecasts
+from kraken import collect_kraken
 
 def main():
     report=collect()
     if not report["series"]:
         raise RuntimeError("No verified market series")
+    try:
+        report["kraken"]=collect_kraken()
+    except Exception as e:
+        report["kraken_error"]=str(e)
     report["forecasts"]=forecasts(report["series"])
     report["signal"]="WSTRZYMAJ SIĘ"
     report["history_status"]="Nie skonfigurowano trwałego rejestru"
