@@ -56,3 +56,16 @@ panel=function(){
  }
  if(tab===6&&data.source_check){const s=data.source_check;const r=document.createElement("p");r.textContent="Porównanie giełd: "+s.status+(s.difference_pct!=null?" · "+fmt(s.difference_pct)+"%":"");p.append(r);if(s.note){const n=document.createElement("small");n.textContent=s.note;p.append(n)}}
 };
+
+const priorPanel=panel;
+panel=function(){
+ priorPanel();
+ const p=el("panel");
+ function add(t,tag="p"){const e=document.createElement(tag);e.textContent=t;p.append(e);return e}
+ function link(url){if(typeof url==="string"&&url.startsWith("https://")){const a=add("Źródło","a");a.href=url;a.target="_blank";a.rel="noopener noreferrer";a.style.color="#aaa"}}
+ if(tab===1&&typeof data.signal==="object"){p.querySelector("pre")?.remove();add(data.signal.direction,"h3");add("100 USDC · 10× · symulacja");add(data.signal.reason);add("Wejście — · TP1 — · TP2 — · SL —");}
+ if(tab===2&&data.news){p.querySelector("pre")?.remove();add(data.news.note,"small");for(const i of data.news.items){add(i.title,"h4");add(i.source+" · "+new Date(i.published).toLocaleString("pl-PL",{timeZone:"Europe/Warsaw"}),"small");add("Wpływ: "+i.direction);link(i.url)}if(!data.news.items.length)add("Brak zweryfikowanych publikacji w ostatnich 24H");for(const [s,e] of Object.entries(data.news.errors))add(s+": "+e,"small")}
+ if(tab===3&&data.calendar){p.querySelector("pre")?.remove();const next=data.calendar.items.find(i=>Date.parse(i.utc)>Date.now());if(next){const timer=add("","h3");timer.id="eventCountdown";timer.dataset.utc=next.utc;timer.dataset.title=next.title;eventClock()}for(const i of data.calendar.items){add(i.title,"h4");add(new Date(i.utc).toLocaleString("pl-PL",{timeZone:"Europe/Warsaw"}));link(i.source)}if(data.calendar.error)add(data.calendar.error)}
+};
+function eventClock(){const e=el("eventCountdown");if(!e)return;let s=Math.max(0,Math.ceil((Date.parse(e.dataset.utc)-Date.now())/1000));if(!s){e.textContent="Termin wydarzenia minął — oczekiwanie na raport";return}const v=[Math.floor(s/86400),Math.floor(s/3600)%24,Math.floor(s/60)%60,s%60];e.textContent=e.dataset.title+" · "+v.map(n=>String(n).padStart(2,"0")).join(":")}
+setInterval(eventClock,1000);
