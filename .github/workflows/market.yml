@@ -41,6 +41,9 @@ jobs:
         env:
           BTCUSDC_SHEET_ID: ${{ secrets.BTCUSDC_SHEET_ID }}
           BTCUSDC_SHEETS_SERVICE_ACCOUNT: ${{ secrets.BTCUSDC_SHEETS_SERVICE_ACCOUNT }}
+      - name: Browser smoke test
+        if: github.event_name != 'schedule'
+        run: python tests/smoke_browser.py
       - run: |
           git config user.name "BTCUSDC bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

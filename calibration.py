@@ -6,7 +6,7 @@ def calibrate(forecasts,records,now):
     # Non-overlapping observations reduce (not eliminate) serial dependence.
     for h,v in forecasts.items():
         direction=v.get("direction")
-        eligible=[r for r in records if r.get("production") is True and r.get("model")=="ema-v1" and r["horizon"]==h and r["direction"]==direction and isinstance(r.get("correct"),bool) and datetime.fromisoformat(r["due"])<=now and r.get("issued")]
+        eligible=[r for r in records if r.get("production") is True and r.get("model")==v.get("model","eco-v2") and r["horizon"]==h and r["direction"]==direction and isinstance(r.get("correct"),bool) and datetime.fromisoformat(r["due"])<=now and r.get("issued")]
         selected=[];end=None
         for r in sorted(eligible,key=lambda r:r["issued"]):
             start=datetime.fromisoformat(r["issued"])

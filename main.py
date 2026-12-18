@@ -29,8 +29,8 @@ def main():
             try:report[k]=f.result()
             except Exception as e:report[k+"_error"]=str(e)
     now=datetime.fromisoformat(report["utc"])
-    report["forecasts"]=forecasts(report["series"])
     report["indicators"]=indicators(report["series"])
+    report["forecasts"]=forecasts(report["series"],report["indicators"])
     try:
         ref=minute_reference(now)
         report["reference"]=ref
@@ -43,7 +43,7 @@ def main():
     calibrate(report["forecasts"],json.loads(ledger.read_text()) if ledger.exists() else [],now)
     report["signal"]=signal(report)
     report["paper"]=paper_run(report)
-    if report["paper"].get("open") and not report["paper"]["open"].get("pending"):
+    if report["paper"].get("open"):
         report["signal"]["active_plan"]=report["paper"]["open"]
     report["history_status"]="Rejestr prognoz modelu"
     report["news_status"]="Źródła RSS"

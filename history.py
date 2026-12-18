@@ -40,7 +40,7 @@ def record(report):
             if not production or v["direction"]=="BRAK PODSTAW" or v.get("source")!="Binance BTCUSDC": continue
             key=slot.isoformat()+"/"+h
             if any(r["id"]==key for r in records): continue
-            records.append(dict(id=key,horizon=h,due=(now+timedelta(hours=HOURS[h])).isoformat(),reference=ref,direction=v["direction"],source="Binance BTCUSDC",production=True,model="ema-v1",issued=now.isoformat(),low_pct=v.get("low_pct"),high_pct=v.get("high_pct"),low_usdc=v.get("low_usdc"),high_usdc=v.get("high_usdc")))
+            records.append(dict(id=key,horizon=h,due=(now+timedelta(hours=HOURS[h])).isoformat(),reference=ref,direction=v["direction"],source="Binance BTCUSDC",production=True,model=v.get("model","eco-v2"),issued=now.isoformat(),low_pct=v.get("low_pct"),high_pct=v.get("high_pct"),low_usdc=v.get("low_usdc"),high_usdc=v.get("high_usdc")))
     except Exception as e: errors.append(str(e))
     stats={}
     for h in HOURS:
