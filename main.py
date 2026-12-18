@@ -6,6 +6,9 @@ from history import record
 from indicators import indicators
 from kraken import collect_kraken
 from comparison import compare, source_check
+from news import collect_news
+from macro_calendar import collect_calendar
+from signals import signal
 
 def main():
     report=collect()
@@ -16,12 +19,14 @@ def main():
     except Exception as e:
         report["kraken_error"]=str(e)
     report["forecasts"]=forecasts(report["series"])
-    report["signal"]="WSTRZYMAJ SIĘ"
+    report["signal"]=signal(report)
     report["indicators"]=indicators(report["series"])
     report["history"]=record(report)
     report["history_status"]="Rejestr prognoz modelu aktywny"
-    report["news_status"]="Nie skonfigurowano źródeł"
-    report["calendar_status"]="Nie skonfigurowano źródeł"
+    report["news"]=collect_news()
+    report["news_status"]="Źródła RSS"
+    report["calendar"]=collect_calendar()
+    report["calendar_status"]="Kalendarz BLS"
     path=Path("docs/data.json")
     previous=json.loads(path.read_text()) if path.exists() else {}
     report["changes"]=compare(report,previous)
