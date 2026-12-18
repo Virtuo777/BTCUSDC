@@ -43,3 +43,16 @@ panel=function(){
  if(tab===5&&data.history){p.querySelector("pre")?.remove();for(const [h,v] of Object.entries(data.history.stats)){const row=document.createElement("p");row.textContent=h+" · "+(v.accuracy==null?"—":fmt(v.accuracy)+"%")+" · "+v.correct+"/"+v.settled+" · oczekuje: "+v.pending;p.append(row)}}
  if(tab===6){p.querySelector("pre")?.remove();const rows=["Binance: "+Object.keys(data.series).length+"/5 zakresów","Kraken: "+(data.kraken?"notowanie zweryfikowane":data.kraken_error||"brak danych"),...Object.entries(data.series).map(([h,s])=>h+" · "+s.points.length+" świec · "+s.source),...Object.entries(data.errors).map(([h,e])=>h+" · "+e),...(data.history?.errors||[])];for(const s of rows){const r=document.createElement("p");r.textContent=s;p.append(r)}}
 };
+
+const comparisonPanel=panel;
+panel=function(){
+ comparisonPanel();
+ const p=el("panel");
+ if(tab===4&&data.changes){
+ p.querySelector("pre")?.remove();
+ const prev=document.createElement("small");prev.textContent="Poprzedni raport: "+(data.changes.previous_utc?new Date(data.changes.previous_utc).toLocaleString("pl-PL",{timeZone:"Europe/Warsaw"}):"—");p.append(prev);
+ const grid=document.createElement("div");grid.style.cssText="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px";
+ for(const [h,v] of Object.entries(data.changes.forecasts)){const c=document.createElement("div");c.style.cssText="border:1px solid #404040;border-radius:8px;padding:12px";for(const t of [h,v.before+" → "+v.after,v.changed?"Zmiana kierunku":"Bez zmiany kierunku"]){const d=document.createElement("div");d.textContent=t;c.append(d)}grid.append(c)}p.append(grid)
+ }
+ if(tab===6&&data.source_check){const s=data.source_check;const r=document.createElement("p");r.textContent="Porównanie giełd: "+s.status+(s.difference_pct!=null?" · "+fmt(s.difference_pct)+"%":"");p.append(r);if(s.note){const n=document.createElement("small");n.textContent=s.note;p.append(n)}}
+};
