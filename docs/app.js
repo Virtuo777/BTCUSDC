@@ -24,3 +24,22 @@ async function refreshReport(){
 }
 setInterval(refreshReport,60000);
 document.addEventListener("visibilitychange",()=>{if(!document.hidden){refreshReport();updateClock()}});
+
+const oldPanel=panel;
+panel=function(){
+ oldPanel();
+ const p=el("panel");
+ if(tab===0){
+ p.querySelector("pre")?.remove();
+ const grid=document.createElement("div");grid.style.cssText="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px";
+ for(const [h,v] of Object.entries(data.forecasts)){
+ const c=document.createElement("div");c.style.cssText="border:1px solid #404040;border-radius:8px;padding:12px";
+ const color=v.direction==="WZROST"?"#22c55e":v.direction==="SPADEK"?"#ef4444":"#a3a3a3";
+ for(const [str,col] of [[h,"white"],[v.direction,color],[v.low_pct==null?"—":fmt(v.low_pct)+"% / "+fmt(v.high_pct)+"%","white"],["Pewność: nieskalibrowana","#aaa"]]){
+ const line=document.createElement("div");line.textContent=str;line.style.color=col;line.style.marginBottom="6px";c.append(line)}
+ grid.append(c)}
+ p.append(grid)
+ }
+ if(tab===5&&data.history){p.querySelector("pre")?.remove();for(const [h,v] of Object.entries(data.history.stats)){const row=document.createElement("p");row.textContent=h+" · "+(v.accuracy==null?"—":fmt(v.accuracy)+"%")+" · "+v.correct+"/"+v.settled+" · oczekuje: "+v.pending;p.append(row)}}
+ if(tab===6){p.querySelector("pre")?.remove();const rows=["Binance: "+Object.keys(data.series).length+"/5 zakresów","Kraken: "+(data.kraken?"notowanie zweryfikowane":data.kraken_error||"brak danych"),...Object.entries(data.series).map(([h,s])=>h+" · "+s.points.length+" świec · "+s.source),...Object.entries(data.errors).map(([h,e])=>h+" · "+e),...(data.history?.errors||[])];for(const s of rows){const r=document.createElement("p");r.textContent=s;p.append(r)}}
+};
