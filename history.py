@@ -1,4 +1,5 @@
 import json
+import os
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from market import fetch, BASE
@@ -18,6 +19,9 @@ def record(report):
     records=json.loads(path.read_text()) if path.exists() else []
     now=datetime.fromisoformat(report["utc"])
     errors=[]
+    production=os.environ.get("GITHUB_EVENT_NAME")=="schedule"
+    slot=now.replace(minute=40,second=0,microsecond=0)
+    if slot>now:slot-=timedelta(hours=1)
     for r in records:
         if r.get("actual") is not None: continue
         due=datetime.fromisoformat(r["due"])
@@ -30,20 +34,20 @@ def record(report):
             r["correct"]=r["actual"]==r["direction"]
         except Exception as e: errors.append(str(e))
     try:
-        ref=minute_close(now)
+        ref=minute_close(now) if production else None
         for h,v in report["forecasts"].items():
-            if v["direction"]=="BRAK PODSTAW": continue
-            key=now.isoformat()+"/"+h
+            if not production or v["direction"]=="BRAK PODSTAW" or v.get("source")!="Binance BTCUSDC": continue
+            key=slot.isoformat()+"/"+h
             if any(r["id"]==key for r in records): continue
-            records.append(dict(id=key,horizon=h,due=(now+timedelta(hours=HOURS[h])).isoformat(),reference=ref,direction=v["direction"],source="Binance BTCUSDC"))
+            records.append(dict(id=key,horizon=h,due=(now+timedelta(hours=HOURS[h])).isoformat(),reference=ref,direction=v["direction"],source="Binance BTCUSDC",production=True,model="ema-v1",issued=now.isoformat()))
     except Exception as e: errors.append(str(e))
     stats={}
     for h in HOURS:
-        group=[r for r in records if r["horizon"]==h]
+        group=[r for r in records if r["horizon"]==h and r.get("production") is True]
         done=[r for r in group if "correct" in r]
         hits=sum(r["correct"] for r in done)
         stats[h]=dict(settled=len(done),correct=hits,accuracy=100*hits/len(done) if done else None,pending=len(group)-len(done))
     tmp=path.with_suffix(".tmp")
     tmp.write_text(json.dumps(records,ensure_ascii=False,allow_nan=False))
     tmp.replace(path)
-    return {"stats":stats,"errors":errors,"source":"Publiczny rejestr prognoz modelu, bez danych osobowych"}
+    return {"stats":stats,"errors":errors,"technical_records":sum(not r.get("production") for r in records),"production_run":production,"source":"Publiczny rejestr prognoz modelu, bez danych osobowych"}
