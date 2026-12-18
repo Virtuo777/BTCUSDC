@@ -58,6 +58,20 @@ def bea():
 def fed():
     # Official revised schedule, published 2026-11-12. Dates tentative.
     return [item("FOMC — decyzja (termin wstępny)",datetime(2027,m,d,14,tzinfo=NY),FED,tentative=True,note="Standardowa godzina 14:00 ET; sprawdź komunikat Fed") for m,d in [(1,27),(3,17),(4,28),(6,9),(7,28),(9,15),(11,17)]]
+def bls_backup():
+    # Published official 2027 dates, verified 2026-12-19. Not a live feed.
+    days={
+        "CPI USA":("cpi",[13,11,10,13,12,10,14,11,14,14,10,10]),
+        "NFP / rynek pracy USA":("empsit",[8,5,5,2,7,4,2,6,3,8,5,3]),
+        "PPI USA":("ppi",[14,12,12,14,13,11,15,10,10,15,12,15])
+    }
+    out=[]
+    for title,(slug,dates) in days.items():
+        url="https://www.bls.gov/schedule/news_release/"+slug+".htm"
+        for month,day in enumerate(dates,1):
+            out.append(item(title,datetime(2027,month,day,8,30,tzinfo=NY),url,tentative=True,note="Oficjalny harmonogram zapisany 19.12.2026; źródło live niedostępne, termin może się zmienić."))
+    return out
+
 def collect_calendar():
     now=datetime.now(timezone.utc);out=[];errors={}
     with ThreadPoolExecutor(max_workers=3) as pool:
@@ -65,6 +79,7 @@ def collect_calendar():
         for name,f in futures.items():
             try:out.extend(f.result())
             except Exception as e:errors[name]=str(e)
+    if "BLS" in errors:out.extend(bls_backup())
     # Verified fallback only; never generate imaginary dates.
     if "BEA" in errors:
         for title in ["PKB USA — III kwartał 2026","Dochody i wydatki osobiste USA (PCE) — listopad 2026"]:

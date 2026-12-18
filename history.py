@@ -3,6 +3,7 @@ import os
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from market import fetch, BASE
+from calibration import calibrate
 
 HOURS={"1H":1,"24H":24,"7D":168,"30D":720}
 THRESHOLDS={"1H":.3,"24H":1,"7D":3,"30D":5}
@@ -33,6 +34,7 @@ def record(report):
             r.update(end=end,change=change,actual="WZROST" if change>threshold else "SPADEK" if change< -threshold else "STABILIZACJA",settled=now.isoformat())
             r["correct"]=r["actual"]==r["direction"]
         except Exception as e: errors.append(str(e))
+    calibrate(report["forecasts"],records,now)
     try:
         ref=report.get("reference") if production else None
         if production and ref is None:raise ValueError("Missing verified reference")
@@ -40,7 +42,7 @@ def record(report):
             if not production or v["direction"]=="BRAK PODSTAW" or v.get("source")!="Binance BTCUSDC": continue
             key=slot.isoformat()+"/"+h
             if any(r["id"]==key for r in records): continue
-            records.append(dict(id=key,horizon=h,due=(now+timedelta(hours=HOURS[h])).isoformat(),reference=ref,direction=v["direction"],source="Binance BTCUSDC",production=True,model=v.get("model","eco-v2"),issued=now.isoformat(),low_pct=v.get("low_pct"),high_pct=v.get("high_pct"),low_usdc=v.get("low_usdc"),high_usdc=v.get("high_usdc")))
+            records.append(dict(id=key,horizon=h,due=(now+timedelta(hours=HOURS[h])).isoformat(),reference=ref,direction=v["direction"],source="Binance BTCUSDC",production=True,model=v.get("model","eco-v2"),issued=now.isoformat(),confidence=v.get("confidence"),low_pct=v.get("low_pct"),high_pct=v.get("high_pct"),low_usdc=v.get("low_usdc"),high_usdc=v.get("high_usdc")))
     except Exception as e: errors.append(str(e))
     stats={}
     for h in HOURS:

@@ -50,7 +50,7 @@ def closed(s):
     rows=s.get("ohlcv",[]);points=s["points"]
     return (rows[:-1],points[:-1]) if s.get("partial") else (rows,points)
 def aggregate(rows,source_step,target_step):
-    buckets={};offset=4*86400000 if target_step==604800000 else 0
+    buckets={};offset=3*86400000 if target_step==604800000 else 0
     for r in rows:
         t=(r[0]+offset)//target_step*target_step-offset
         buckets.setdefault(t,[]).append(r)

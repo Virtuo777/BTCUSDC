@@ -71,7 +71,7 @@ def run(report):
     if equity is not None:
         state["peak"]=max(state["peak"],equity)
         state["max_drawdown"]=max(state["max_drawdown"],state["peak"]-equity)
-    tmp=path.with_suffix(".tmp");tmp.write_text(json.dumps(state,allow_nan=False));tmp.replace(path)
+    tmp=path.with_suffix(".tmp")
     cutoff=now.timestamp()-30*86400
     closed=[r for r in state["closed"] if datetime.fromisoformat(r["utc"]).timestamp()>=cutoff]
     wins=[r["net"] for r in closed if r["net"]>0];losses=[r["net"] for r in closed if r["net"]<0]
