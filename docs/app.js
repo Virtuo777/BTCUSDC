@@ -4,3 +4,23 @@ function buttons(id,items,active,select){el(id).replaceChildren(...items.map((na
 function draw(){buttons("ranges",ranges,ranges.indexOf(range),i=>{range=ranges[i];draw()});const s=data.series[range];el("chart").replaceChildren();if(!s){el("change").textContent="Brak danych: "+(data.errors[range]||"");el("stats").textContent="";return}const p=s.points,t0=p[0][0],t1=p.at(-1)[0],span=s.high-s.low||1;const line=document.createElementNS("http://www.w3.org/2000/svg","polyline");line.setAttribute("points",p.map(([t,v])=>[10+580*(t-t0)/(t1-t0||1),10+180*(s.high-v)/span].join(",")).join(" "));line.setAttribute("fill","none");line.setAttribute("stroke",s.change>=0?"#22c55e":"#ef4444");line.setAttribute("stroke-width","2");el("chart").append(line);el("change").textContent=range+" · "+fmt(s.change)+"%";el("stats").textContent="MIN "+fmt(s.low)+" · MAX "+fmt(s.high)+" USDC · "+s.source+(s.partial?" · świeca częściowa":"")}
 function panel(){buttons("tabs",tabs,tab,i=>{tab=i;panel()});const p=el("panel");p.replaceChildren();const h=document.createElement("h3");h.textContent=tabs[tab];p.append(h);const text=document.createElement("pre");text.textContent=tab===0?Object.entries(data.forecasts).map(([k,v])=>k+" · "+v.direction+(v.low_pct!=null?" · "+fmt(v.low_pct)+"% / "+fmt(v.high_pct)+"%":"")).join("\n"):tab===1?data.signal:tab===2?data.news_status:tab===3?data.calendar_status:tab===5?data.history_status:tab===6?JSON.stringify(data.errors,null,2):"Brak porównania";p.append(text)}
 fetch("data.json",{cache:"no-store"}).then(r=>{if(!r.ok)throw Error(r.status);return r.json()}).then(d=>{data=d;el("date").textContent=new Date(d.utc).toLocaleString("pl-PL",{timeZone:"Europe/Warsaw"});const s=d.series["1H"];el("price").textContent=s?fmt(s.points.at(-1)[1])+" USDC":"—";draw();panel()}).catch(e=>{el("panel").textContent="Brak aktualnego raportu: "+e.message});
+
+const footer=document.querySelector("main > small:last-child");
+const status=document.createElement("div");
+footer.before(status);
+status.style.cssText="font-size:13px;color:#aaa;line-height:1.8;margin-top:12px";
+function updateClock(){
+ const now=Date.now(), hour=3600000, next=Math.floor((now-2400000)/hour)*hour+hour+2400000;
+ const format=t=>new Date(t).toLocaleString("pl-PL",{timeZone:"Europe/Warsaw"});
+ const seconds=Math.max(0,Math.ceil((next-now)/1000));
+ status.textContent="";
+ for(const line of ["Ostatnia aktualizacja: "+(data?format(data.utc):"—"),"Następna planowana aktualizacja: "+format(next),"Do planowanej aktualizacji: "+String(Math.floor(seconds/60)).padStart(2,"0")+":"+String(seconds%60).padStart(2,"0"),...(data&&now-Date.parse(data.utc)>4500000?["Raport opóźniony — oczekiwanie na nowe dane"]:[])]){
+ const div=document.createElement("div");div.textContent=line;status.append(div);
+ }
+}
+updateClock();setInterval(updateClock,1000);
+async function refreshReport(){
+ try{const r=await fetch("data.json",{cache:"no-store"});if(!r.ok)return;const d=await r.json();if(!data||d.utc!==data.utc){data=d;el("date").textContent=new Date(d.utc).toLocaleString("pl-PL",{timeZone:"Europe/Warsaw"});const s=d.series["1H"];el("price").textContent=s?fmt(s.points.at(-1)[1])+" USDC":"—";draw();panel();updateClock()}}catch(e){}
+}
+setInterval(refreshReport,60000);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden){refreshReport();updateClock()}});
