@@ -46,7 +46,7 @@ def run(report):
                 if p["remaining"]<=1e-10:
                     net=max(-state["balance"],p["net"])
                     state["balance"]+=net
-                    state["closed"].append({"net":net,"utc":datetime.fromtimestamp(p["cursor"]/1000,timezone.utc).isoformat()})
+                    state["closed"].append({**{k:p.get(k) for k in ("id","report_id","direction","entry","tp1","tp2","sl")},"net":net,"utc":datetime.fromtimestamp(p["cursor"]/1000,timezone.utc).isoformat()})
                     state["open"]=None;break
         signal=report["signal"]
         # Enter only on scheduled runs; fixed 100 USDC margin, no top-ups.
@@ -54,7 +54,7 @@ def run(report):
             # Start at the first whole minute after signal issuance, not a past price.
             # Pending order uses next minute open, adjusts TP/SL by the original distances.
             # No retroactive fill; store pending until that candle closes.
-            state["open"]={**{k:signal[k] for k in ("direction","entry","tp1","tp2","sl")},"qty":signal["quantity"],"remaining":signal["quantity"],"net":-1000*FEE,"tp1_hit":False,"cursor":end+60000,"proxy":True,"pending":True}
+            state["open"]={**{k:signal[k] for k in ("direction","entry","tp1","tp2","sl")},"qty":signal["quantity"],"remaining":signal["quantity"],"net":-1000*FEE,"tp1_hit":False,"cursor":end+60000,"proxy":True,"pending":True,"id":"PAPER-"+report["utc"],"report_id":report["utc"]}
     except Exception as e:error=str(e)
     # This is a hypothetical spot proxy, not a futures backtest.
     # Open positions valued at the latest observed spot price if available.
@@ -73,4 +73,6 @@ def run(report):
     cutoff=now.timestamp()-30*86400
     closed=[r for r in state["closed"] if datetime.fromisoformat(r["utc"]).timestamp()>=cutoff]
     wins=[r["net"] for r in closed if r["net"]>0];losses=[r["net"] for r in closed if r["net"]<0]
-    return {"net_30d":sum(r["net"] for r in closed),"wins":len(wins),"losses":len(losses),"closed":len(closed),"profit_factor":sum(wins)/-sum(losses) if losses else None,"equity":equity,"max_drawdown":state["max_drawdown"],"open":state["open"],"error":error,"note":"Hipotetyczna symulacja spot ×10, wejście po otwarciu następnej pełnej świecy. Opłata modelowa 0,06% za stronę. Bez realnego funding i likwidacji; nie jest wynikiem handlu futures."}
+    bench=report.get("series",{}).get("30D")
+    benchmark=bench["change"] if bench and bench.get("source")=="Binance BTCUSDC" else None
+    return {"benchmark_30d":benchmark,"net_30d":sum(r["net"] for r in closed),"wins":len(wins),"losses":len(losses),"closed":len(closed),"profit_factor":sum(wins)/-sum(losses) if losses else None,"equity":equity,"max_drawdown":state["max_drawdown"],"open":state["open"],"error":error,"note":"Hipotetyczna symulacja spot ×10, wejście po otwarciu następnej pełnej świecy. Opłata modelowa 0,06% za stronę. Bez realnego funding i likwidacji; nie jest wynikiem handlu futures."}

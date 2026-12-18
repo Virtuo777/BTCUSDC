@@ -51,6 +51,7 @@ def main():
     report["changes"]=compare(report,previous)
     report["source_check"]=source_check(report)
     report["market_requests"]=request_count()
+    report["eco"]={"cached":sum(s.get("cached_count",0) for s in report["series"].values()),"new":sum(s.get("new_count",len(s["points"])) for s in report["series"].values())}
     report["completed_utc"]=datetime.now(timezone.utc).isoformat()
     report["ui_version"]=hashlib.sha256(b"".join(Path("docs",x).read_bytes() for x in ("index.html","app.js","style.css") if Path("docs",x).exists())).hexdigest()[:16]
     path.parent.mkdir(exist_ok=True)
