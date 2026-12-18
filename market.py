@@ -1,6 +1,11 @@
 import json
 import time
 import math
+from threading import Lock
+_count=0
+_lock=Lock()
+def request_count():
+    with _lock:return _count
 import urllib.request
 from datetime import datetime, timezone
 
@@ -8,8 +13,10 @@ BASE = "https://data-api.binance.vision/api/v3/"
 RANGES = {"1H": ("1m",60,60000), "24H": ("5m",288,300000), "7D": ("1h",168,3600000), "30D": ("6h",120,21600000), "1R": ("1d",365,86400000)}
 
 def fetch(url):
+    global _count
     for attempt in range(3):
         try:
+            with _lock:_count+=1
             with urllib.request.urlopen(urllib.request.Request(url,headers={"User-Agent":"BTCUSDC/11"}),timeout=20) as response:
                 return json.load(response)
         except Exception:
@@ -50,10 +57,28 @@ def kraken_rows(name,count,step):
         out.append([t,group[0][1],max(float(r[2]) for r in group),min(float(r[3]) for r in group),group[-1][4],sum(float(r[6]) for r in group),t+step-1])
     return out[-count:]
 
+def minute_reference(t):
+    ms=int(t.timestamp()*1000)//60000*60000
+    rows=fetch(BASE+f"klines?symbol=BTCUSDC&interval=1m&startTime={ms-60000}&endTime={ms-1}&limit=1")
+    if len(rows)!=1 or rows[0][0]!=ms-60000 or rows[0][6]!=ms-1:raise ValueError("Missing exact reference candle")
+    price=float(rows[0][4])
+    if not math.isfinite(price) or price<=0:raise ValueError("Invalid reference price")
+    return price
+
 def collect():
     try:now=fetch(BASE+"time")["serverTime"]
     except Exception:now=fetch("https://api.kraken.com/0/public/Time")["result"]["unixtime"]*1000
     result={"utc":datetime.fromtimestamp(now/1000,timezone.utc).isoformat(),"pair":"BTC/USDC","series":{},"errors":{}}
+    try:
+        ticker=fetch(BASE+"ticker/24hr?symbol=BTCUSDC")
+        if ticker["symbol"]!="BTCUSDC":raise ValueError("Wrong ticker pair")
+        trades=fetch(BASE+"trades?symbol=BTCUSDC&limit=1")
+        t=trades[-1]
+        price=float(t["price"])
+        age=now-int(t["time"])
+        if not math.isfinite(price) or price<=0 or not -30000<=age<=120000:raise ValueError("Stale trade")
+        result["binance"]={"price":price,"trade_utc":datetime.fromtimestamp(t["time"]/1000,timezone.utc).isoformat(),"source":"Binance BTCUSDC","ticker_price":float(ticker["lastPrice"])}
+    except Exception as e:result["binance_error"]=str(e)
     for name,(interval,count,step) in RANGES.items():
         try:
             rows=fetch(BASE+f"klines?symbol=BTCUSDC&interval={interval}&limit={count}")

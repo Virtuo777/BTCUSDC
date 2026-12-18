@@ -34,7 +34,8 @@ def record(report):
             r["correct"]=r["actual"]==r["direction"]
         except Exception as e: errors.append(str(e))
     try:
-        ref=minute_close(now) if production else None
+        ref=report.get("reference") if production else None
+        if production and ref is None:raise ValueError("Missing verified reference")
         for h,v in report["forecasts"].items():
             if not production or v["direction"]=="BRAK PODSTAW" or v.get("source")!="Binance BTCUSDC": continue
             key=slot.isoformat()+"/"+h
