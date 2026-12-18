@@ -15,7 +15,7 @@ permissions:
   id-token: write
 concurrency:
   group: btcusdc-market
-  cancel-in-progress: false
+  cancel-in-progress: ${{ github.event_name == 'push' }}
 jobs:
   update:
     runs-on: ubuntu-latest
