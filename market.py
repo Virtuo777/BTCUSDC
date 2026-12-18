@@ -1,5 +1,6 @@
 import json
 import time
+import math
 import urllib.request
 from datetime import datetime, timezone
 
@@ -21,23 +22,50 @@ def validate(rows, count, step, now):
         raise ValueError("Incorrect candle count")
     for i,r in enumerate(rows):
         o,h,l,c = map(float,r[1:5])
-        if not (0 < l <= min(o,c) <= max(o,c) <= h):
+        if not all(math.isfinite(x) for x in (o,h,l,c)) or not (0 < l <= min(o,c) <= max(o,c) <= h):
             raise ValueError("Invalid OHLC")
         if i and r[0]-rows[i-1][0] != step:
             raise ValueError("Gap or duplicate")
     if not 0 <= now-rows[-1][0] < 2*step:
         raise ValueError("Stale candles")
-    return {"points":[[r[0],float(r[4])] for r in rows], "low":min(float(r[3]) for r in rows), "high":max(float(r[2]) for r in rows), "change":100*(float(rows[-1][4])/float(rows[0][1])-1), "partial":rows[-1][6]>=now,"source":"Binance BTCUSDC"}
+    return {"ohlcv":[[r[0],*map(float,r[1:6])] for r in rows], "points":[[r[0],float(r[4])] for r in rows], "low":min(float(r[3]) for r in rows), "high":max(float(r[2]) for r in rows), "change":100*(float(rows[-1][4])/float(rows[0][1])-1), "partial":rows[-1][6]>=now,"source":"Binance BTCUSDC"}
+
+def kraken_rows(name,count,step):
+    minutes=step//60000
+    interval=60 if minutes==360 else minutes
+    raw=fetch("https://api.kraken.com/0/public/OHLC?pair=XBTUSDC&interval="+str(interval))
+    if raw["error"]:raise ValueError(str(raw["error"]))
+    rows=next(v for k,v in raw["result"].items() if k!="last")
+    if minutes!=360:
+        return [[int(r[0])*1000,r[1],r[2],r[3],r[4],r[6],int(r[0])*1000+step-1] for r in rows[-count:]]
+    buckets={}
+    for r in rows:
+        t=int(r[0])*1000
+        buckets.setdefault(t//step*step,[]).append(r)
+    out=[]
+    for t,group in sorted(buckets.items()):
+        expected=[t+i*3600000 for i in range(len(group))]
+        if [int(r[0])*1000 for r in group]!=expected:continue
+        if len(group)!=6 and t!=max(buckets):continue
+        out.append([t,group[0][1],max(float(r[2]) for r in group),min(float(r[3]) for r in group),group[-1][4],sum(float(r[6]) for r in group),t+step-1])
+    return out[-count:]
 
 def collect():
-    now=fetch(BASE+"time")["serverTime"]
+    try:now=fetch(BASE+"time")["serverTime"]
+    except Exception:now=fetch("https://api.kraken.com/0/public/Time")["result"]["unixtime"]*1000
     result={"utc":datetime.fromtimestamp(now/1000,timezone.utc).isoformat(),"pair":"BTC/USDC","series":{},"errors":{}}
     for name,(interval,count,step) in RANGES.items():
         try:
             rows=fetch(BASE+f"klines?symbol=BTCUSDC&interval={interval}&limit={count}")
             result["series"][name]=validate(rows,count,step,now)
         except Exception as e:
-            result["errors"][name]=str(e)
+            result["errors"][name]="Binance: "+str(e)
+            try:
+                s=validate(kraken_rows(name,count,step),count,step,now)
+                s["source"]="Kraken XBTUSDC"
+                result["series"][name]=s
+            except Exception as backup:
+                result["errors"][name]+="; Kraken: "+str(backup)
     return result
 
 if __name__=="__main__":
