@@ -17,10 +17,11 @@ from calibration import calibrate
 from signals import signal
 from paper import run as paper_run
 from sheets_sync import sync as sheets_sync
+from context_data import context
 
 def main():
-    with ThreadPoolExecutor(max_workers=6) as pool:
-        futures={k:pool.submit(fn) for k,fn in [("market",collect),("kraken",collect_kraken),("news",collect_news),("calendar",collect_calendar),("macro",collect_macro),("derivatives",collect_derivatives)]}
+    with ThreadPoolExecutor(max_workers=7) as pool:
+        futures={k:pool.submit(fn) for k,fn in [("market",collect),("kraken",collect_kraken),("news",collect_news),("calendar",collect_calendar),("macro",collect_macro),("derivatives",collect_derivatives),("context",context)]}
         report=futures["market"].result()
         if not report["series"]:raise RuntimeError("No verified market series")
         for k,f in futures.items():
@@ -51,6 +52,7 @@ def main():
     previous=json.loads(path.read_text()) if path.exists() else {}
     report["changes"]=compare(report,previous)
     report["source_check"]=source_check(report)
+    report["independent_candles"]=report.get("context",{}).get("kraken_candles",{})
     report["sheets"]=sheets_sync(report)
     report["market_requests"]=request_count()
     report["eco"]={"cached":sum(s.get("cached_count",0) for s in report["series"].values()),"new":sum(s.get("new_count",len(s["points"])) for s in report["series"].values())}

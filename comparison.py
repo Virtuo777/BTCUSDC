@@ -10,10 +10,13 @@ def compare(report, previous):
 
 def source_check(report):
     kraken=report.get("kraken")
-    s=report.get("series",{}).get("1H")
+    s=report.get("binance")
     if not kraken or not s:
         return {"status":"Brak niezależnego porównania"}
-    b=s["points"][-1][1]
+    from datetime import datetime
+    skew=abs((datetime.fromisoformat(kraken["trade_utc"])-datetime.fromisoformat(s["trade_utc"])).total_seconds())
+    if skew>120:return {"status":"Różne czasy transakcji — porównanie odrzucone","time_skew_s":skew}
+    b=s["price"]
     k=kraken["price"]
     spread=100*(k/b-1)
-    return {"binance":b,"kraken":k,"difference_pct":spread,"status":"Różnica poniżej 0,5%" if abs(spread)<.5 else "Rozbieżność — wymaga weryfikacji","note":"Orientacyjne porównanie ceny świecy z notowaniem; różne czasy pomiaru"}
+    return {"binance":b,"kraken":k,"difference_pct":spread,"status":"Różnica poniżej 0,5%" if abs(spread)<.5 else "Rozbieżność — wymaga weryfikacji","time_skew_s":skew,"note":"Porównanie ostatnich transakcji z obu giełd, nie gwarantuje identycznego kursu."}

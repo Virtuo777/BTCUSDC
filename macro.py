@@ -40,6 +40,18 @@ def treasury():
     if not out:raise ValueError("Treasury XML: no parsed yields")
     return out
 
+def nyfed():
+    out={}
+    from market import fetch
+    for code,path,label in [("DFF","unsecured/effr","Efektywna stopa Fed (%)"),("SOFR","secured/sofr","SOFR (%)")]:
+        url="https://markets.newyorkfed.org/api/rates/"+path+"/last/10.json"
+        try:
+            raw=fetch(url)
+            vals=sorted((r["effectiveDate"],float(r["percentRate"])) for r in raw["refRates"] if r.get("percentRate") is not None)
+            if len(vals)>=2:out[code]={"name":label,"date":vals[-1][0],"value":vals[-1][1],"change":vals[-1][1]-vals[-2][1],"source":url}
+        except Exception:continue
+    return out
+
 def collect_macro():
     result={};errors={}
     with ThreadPoolExecutor(max_workers=6) as pool:
@@ -52,4 +64,10 @@ def collect_macro():
         for k,v in fallback.items():
             if k not in result:result[k]=v
     except Exception as e:errors["US Treasury"]=str(e)
-    return {"items":result,"errors":errors,"note":"Ostatnie dostępne obserwacje FRED / US Treasury; nie są notowaniami na żywo ani automatycznym dowodem kierunku BTC."}
+    try:
+        fallback=nyfed()
+        for k,v in fallback.items():
+            if k not in result:result[k]=v
+        if not fallback:errors["New York Fed"]="No parsed rates"
+    except Exception as e:errors["New York Fed"]=str(e)
+    return {"items":result,"errors":errors,"note":"Ostatnie dostępne obserwacje FRED / US Treasury / New York Fed; nie są notowaniami na żywo ani automatycznym dowodem kierunku BTC."}
