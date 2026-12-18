@@ -2,6 +2,8 @@ import json
 from pathlib import Path
 from market import collect
 from analysis import forecasts
+from history import record
+from indicators import indicators
 from kraken import collect_kraken
 
 def main():
@@ -14,7 +16,9 @@ def main():
         report["kraken_error"]=str(e)
     report["forecasts"]=forecasts(report["series"])
     report["signal"]="WSTRZYMAJ SIĘ"
-    report["history_status"]="Nie skonfigurowano trwałego rejestru"
+    report["indicators"]=indicators(report["series"])
+    report["history"]=record(report)
+    report["history_status"]="Rejestr prognoz modelu aktywny"
     report["news_status"]="Nie skonfigurowano źródeł"
     report["calendar_status"]="Nie skonfigurowano źródeł"
     path=Path("docs/data.json")
