@@ -16,6 +16,7 @@ from derivatives import collect_derivatives
 from calibration import calibrate
 from signals import signal
 from paper import run as paper_run
+from sheets_sync import sync as sheets_sync
 
 def main():
     with ThreadPoolExecutor(max_workers=6) as pool:
@@ -50,6 +51,7 @@ def main():
     previous=json.loads(path.read_text()) if path.exists() else {}
     report["changes"]=compare(report,previous)
     report["source_check"]=source_check(report)
+    report["sheets"]=sheets_sync(report)
     report["market_requests"]=request_count()
     report["eco"]={"cached":sum(s.get("cached_count",0) for s in report["series"].values()),"new":sum(s.get("new_count",len(s["points"])) for s in report["series"].values())}
     report["completed_utc"]=datetime.now(timezone.utc).isoformat()

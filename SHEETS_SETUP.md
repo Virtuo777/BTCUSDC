@@ -1,0 +1,4 @@
+# Optional private Sheets mirror
+The dashboard and public model ledger work without Google credentials. To enable the private mirror, enable Google Sheets API for a Google Cloud project, create a service account, share the target spreadsheet only with that service account as Editor, and add two repository Actions secrets: BTCUSDC_SHEET_ID and BTCUSDC_SHEETS_SERVICE_ACCOUNT (the service account JSON).
+Never commit secrets or paste them in public issues. The spreadsheet stays private. The mirror validates the existing six sheet headers, deduplicates IDs, caps growth and verifies writes. Do not copy private trading records into the public repo. It writes only model-generated records and never displays private spreadsheet contents.
+The mirror is optional, requires authorization by the spreadsheet owner, and runs on the hourly schedule. Credential creation and costs/quotas are subject to Google account policy. Revoke the service account key if no longer needed.
