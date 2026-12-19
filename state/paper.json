@@ -1,1 +1,1 @@
-{"balance": 100.0, "open": null, "closed": [], "initial": 100.0, "peak": 100.0, "max_drawdown": 0.0}
+{"balance": 100.0, "open": null, "closed": [], "initial": 100.0, "peak": 100.0, "max_drawdown": 0.0, "started_utc": "2026-12-19T00:05:26.992000+00:00", "started_price": 45799.84, "marks": [{"utc": "2026-12-19T00:05:26.992000+00:00", "equity": 100.0, "spot": 45799.84}]}
