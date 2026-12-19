@@ -19,12 +19,12 @@ function features(btc,eth){
  }
  return out;
 }
-function labeled(rows,bars){
- return rows.filter(r=>r.i+H+1<bars.length).map(r=>({...r,knownAt:bars[r.i+H+1].t,y:bars[r.i+H+1].o/bars[r.i+1].o-1}));
+function labeled(rows,bars,horizon=H){
+ return rows.filter(r=>r.i+horizon+1<bars.length).map(r=>({...r,knownAt:bars[r.i+horizon+1].t,y:bars[r.i+horizon+1].o/bars[r.i+1].o-1}));
 }
 // Normal equations with pivoted Gaussian elimination. All normalization uses training only.
-function train(rows,cutoff){
- const data=rows.filter(r=>r.t>=cutoff-TRAIN&&r.knownAt<=cutoff);
+function train(rows,cutoff,lookback=TRAIN,ridge=RIDGE){
+ const data=rows.filter(r=>r.t>=cutoff-lookback&&r.knownAt<=cutoff);
  if(data.length<3000)return null;
  const n=data.length,d=data[0].x.length,mean=Array(d).fill(0),sd=Array(d).fill(0);
  for(const r of data)for(let j=0;j<d;j++)mean[j]+=r.x[j]/n;
@@ -32,7 +32,7 @@ function train(rows,cutoff){
  for(let j=0;j<d;j++)sd[j]=Math.max(Math.sqrt(sd[j]),1e-6);
  const p=d+1,M=Array.from({length:p},()=>Array(p+1).fill(0));
  for(const r of data){const v=[1,...r.x.map((x,j)=>clip((x-mean[j])/sd[j]))];for(let j=0;j<p;j++){for(let k=0;k<p;k++)M[j][k]+=v[j]*v[k];M[j][p]+=v[j]*r.y}}
- for(let j=1;j<p;j++)M[j][j]+=RIDGE;
+ for(let j=1;j<p;j++)M[j][j]+=ridge;
  for(let j=0;j<p;j++){
   let pivot=j;for(let k=j+1;k<p;k++)if(Math.abs(M[k][j])>Math.abs(M[pivot][j]))pivot=k;
   [M[j],M[pivot]]=[M[pivot],M[j]];const q=M[j][j];if(Math.abs(q)<1e-10)return null;

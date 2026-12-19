@@ -1,0 +1,14 @@
+"use strict";
+const A=require("node:assert/strict"),{assess}=require("../research/target.js"),W=require("../research/walkforward.js"),V=require("../research/ensemble.js");
+const passing={days:30,net:10,entriesPerDay:10,settled:300,profitFactor:1.2,drawdown:10};
+A.equal(assess(passing).passed,true);A.equal(assess(passing).liveApproved,false);
+for(const [k,v] of Object.entries({net:9.99,days:29,entriesPerDay:9.99,settled:299,profitFactor:1.19,drawdown:10.01}))A.equal(assess({...passing,[k]:v}).passed,false);
+A.equal(assess({...passing,net:null}).passed,false);
+const model=p=>({coef:[p,0],mean:[0],sd:[1]});
+A.equal(V.choose({12:[model(.005),model(.006)]},[0]).dir,1);
+A.equal(V.choose({12:[model(.005),model(-.006)]},[0]),null);
+A.equal(V.choose({12:[model(.003),model(.006)]},[0]),null);
+A.equal(V.choose({12:[model(.005),model(.006)],24:[model(-.005),model(-.006)]},[0]),null);
+const b=Array.from({length:50},(_,i)=>({t:i*W.STEP,o:100+i}));
+A.equal(W.labeled([{i:10,t:11*W.STEP,x:[1]}],b,24)[0].knownAt,35*W.STEP);
+console.log("V6 tests PASS: explicit +10% gate, no live promotion, ensemble abstention and label maturity");
