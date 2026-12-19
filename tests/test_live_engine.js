@@ -76,3 +76,20 @@ const combined=[...strong,rising,reversal,...Array.from({length:10},(_,i)=>bar(1
 const decisions=E.strategy(combined,step).signals;
 for(let i=79;i<combined.length;i++)assert.deepEqual(E.strategy(combined.slice(0,i+1),step).signals,decisions.filter(x=>x.t<=combined[i].t));
 console.log("Selective strategy: trailing exit, target exit, mirrored SELL and prefix invariance PASS");
+
+const contextTest={at:60000,events:[{t:120000,title:"CPI USA"}],news:[],macro:[]};
+assert.equal(E.contextAt([contextTest],59999,1).known,false);
+assert.ok(E.contextAt([contextTest],120000,1).blocks.length);
+assert.equal(E.adaptive(flat,step).signals.length,0);
+const pcalc={trades:[{id:"A",side:"BUY",confirmed:60000,exit:{id:"X",confirmed:120000}}]};
+const pbar=[bar(1,100,105),bar(2,110,110)];
+const perf=E.performance(pcalc,pbar,step);
+assert.equal(perf.settled,1);assert.equal(perf.wins,1);assert.ok(perf.net<10&&perf.net>9);
+assert.equal(E.performance(pcalc,pbar.slice(0,1),step).settled,0);
+assert.equal(E.performance(pcalc,pbar.slice(0,1),step).net,null);
+const shortperf=E.performance({trades:[{...pcalc.trades[0],side:"SELL"}]},pbar,step);
+assert.equal(shortperf.losses,1);
+const v3bars=Array.from({length:220},(_,i)=>{const base=100+Math.floor(i/2)*.08;return bar(i,base,base+(i%2?.09:-.04),1)});
+const events3=E.adaptive(v3bars,step).signals;
+for(let i=100;i<v3bars.length;i++)assert.deepEqual(E.adaptive(v3bars.slice(0,i+1),step).signals,events3.filter(x=>x.t<=v3bars[i].t));
+console.log("Adaptive V3 causal context, flat range, next-open P&L and prefix invariance PASS");

@@ -29,6 +29,7 @@ def main():
           if(window.__mode==='offline')return Promise.reject(new Error('CI external stream disabled'));
           if(url.includes('/time'))return Promise.resolve({ok:true,json:()=>Promise.resolve({serverTime:server})});
           if(url.includes('/klines'))return Promise.resolve({ok:true,json:()=>Promise.resolve(fixture)});
+          if(url.includes('/depth'))return Promise.resolve({ok:true,json:()=>Promise.resolve({bids:[[100,2],[99,3]],asks:[[100.01,2],[101,3]]})});
           if(url.includes('/ticker/24hr'))return Promise.resolve({ok:true,json:()=>Promise.resolve({symbol:'BTCUSDC',lastPrice:finalBar[4],highPrice:110,lowPrice:90,volume:100,priceChangePercent:1,closeTime:Date.now()})});
           return Promise.reject(Error('unexpected URL'));
         };
@@ -49,6 +50,7 @@ def main():
               if(typeof state==='undefined'||!state.bars.length)return;
               drawChart();
               if(!document.querySelector('#chart [data-candle]'))throw Error('snapshot candles missing');
+              if(!document.querySelector('#performanceStrip').textContent.includes('Trafność netto'))throw Error('performance missing');
               if(document.documentElement.scrollWidth>innerWidth+2)throw Error('horizontal page overflow '+innerWidth+' / '+document.documentElement.scrollWidth);
               if(!document.querySelector('#ohlc .ohlc-item')||!document.querySelector('#emaLegend span'))throw Error('structured chart readout missing');
               if(document.querySelectorAll('#tabs button').length!==7||document.querySelectorAll('#ranges button').length!==7)throw Error('navigation count');
