@@ -119,3 +119,7 @@ assert.equal(E.regime(r4,step,{onlyLast:true,requireContextAfter:0,context:[{...
 const mirrored4=r4.map(b=>({...b,o:250-b.o,h:250-b.l,l:250-b.h,c:250-b.c,buy:b.v-b.buy}));
 assert.equal(E.regime(mirrored4,step).signals.at(-1).side,"SELL");
 console.log("V4 positive BUY/SELL and fresh-context/event veto PASS");
+
+assert.ok(E.contextAt([{...snap4,venue:{at:snap4.at,difference:.8}}],b4.end+1,1).blocks.some(s=>s.includes("giełdami")));
+assert.ok(!E.contextAt([{...snap4,venue:{at:snap4.at-180000,difference:.8}}],b4.end+1,1).blocks.some(s=>s.includes("giełdami")));
+console.log("Cross-venue risk veto only on recent verified comparison PASS");

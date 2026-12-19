@@ -30,7 +30,9 @@ function saveContext(d,book){
  const events=(d.calendar?.items||[]).filter(n=>typeof n.title==="string"&&n.title).map(n=>({title:n.title,t:Date.parse(n.utc)})).filter(n=>isnum(n.t)&&Math.abs(n.t-at)<=86400000);
  const old=contextArchive.at(-1);
  const currentBook=book||old?.book;
- persistContext({at,stamp,events,news,newsCount:news.length,macro,book:currentBook&&at-currentBook.at<120000?currentBook:null,derivative:items.instrument&&isnum(items.funding?.rate)?fmt(100*items.funding.rate,4)+"%":null});
+ const cross=d.source_check,venueAt=Math.max(Date.parse(d.kraken?.trade_utc),Date.parse(d.binance?.trade_utc));
+ const venue=isnum(cross?.difference_pct)&&isnum(cross?.time_skew_s)&&cross.time_skew_s<=120&&isnum(venueAt)&&venueAt<=at?{at:venueAt,difference:cross.difference_pct}:null;
+ persistContext({at,stamp,events,news,newsCount:news.length,macro,venue,book:currentBook&&at-currentBook.at<120000?currentBook:null,derivative:items.instrument&&isnum(items.funding?.rate)?fmt(100*items.funding.rate,4)+"%":null});
 }
 async function depthSnapshot(){try{
  const raw=await request(API+"depth?symbol=BTCUSDC&limit=100"),b=raw.bids.map(x=>x.map(Number)),a=raw.asks.map(x=>x.map(Number));

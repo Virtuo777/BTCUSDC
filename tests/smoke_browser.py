@@ -50,7 +50,8 @@ def main():
               if(typeof state==='undefined'||!state.bars.length)return;
               drawChart();
               if(!document.querySelector('#chart [data-candle]'))throw Error('snapshot candles missing');
-              if(!window.ForwardAudit||!document.querySelector('.forward-summary'))throw Error('forward audit view missing');
+              if(!window.ForwardAudit)throw Error('forward audit script missing');
+              if(!document.querySelector('.forward-summary'))throw Error('forward audit view missing');
               if(window.ForwardAudit.stats().entries!==0)throw Error('historical entries entered forward audit');
               if(!document.querySelector('#performanceStrip').textContent.includes('Trafność netto'))throw Error('performance missing');
               if(document.documentElement.scrollWidth>innerWidth+2)throw Error('horizontal page overflow '+innerWidth+' / '+document.documentElement.scrollWidth);

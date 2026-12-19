@@ -117,8 +117,9 @@ function contextAt(snapshots,t,dir){
  if(s.book&&s.book.at<=t&&t-s.book.at<=120000){
   if(s.book.spread>.10)blocks.push("Szeroki spread BTC/USDC");
   if(s.book.coverage&&finite(s.book.imbalance)&&dir*s.book.imbalance< -45)blocks.push("Silna przeciwna nierównowaga arkusza");
-  notes.push("Spread "+s.book.spread.toFixed(3)+"%; arkusz "+(s.book.coverage?s.book.imbalance.toFixed(1)+"%":"niepełny"));
+  notes.push("Spread "+s.book.spread.toFixed(3)+"%; arkusz "+(s.book.coverage&&finite(s.book.imbalance)?s.book.imbalance.toFixed(1)+"%":"niepełny"));
  }else notes.push("Brak aktualnego arkusza — bez oceny płynności");
+ if(s.venue&&finite(s.venue.difference)&&s.venue.at<=t&&t-s.venue.at<=120000){notes.push("Kraken/Binance BTC/USDC: różnica "+s.venue.difference.toFixed(3)+"%");if(Math.abs(s.venue.difference)>.5)blocks.push("Duża rozbieżność cen między giełdami")}
  if(s.derivative)notes.push("Funding BTC/USDC: "+s.derivative+"; nie używany jako głos kierunkowy");
  if(s.newsCount!=null)notes.push("Wiadomości dostępne: "+s.newsCount+"; brak automatycznego przypisywania kierunku");
  return {known:true,bookKnown:!!(s.book&&s.book.at<=t&&t-s.book.at<=120000&&finite(s.book.spread)),notes,blocks}
