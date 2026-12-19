@@ -1,0 +1,12 @@
+"use strict";
+const A=require("node:assert/strict"),W=require("../research/walkforward.js");
+const rows=Array.from({length:3500},(_,i)=>({t:i*W.STEP,knownAt:(i+7)*W.STEP,x:[Math.sin(i/15),Math.cos(i/33)],y:Math.sin(i/15)*.003}));
+const cutoff=rows[3400].t,m=W.train(rows,cutoff);A.ok(m);
+const edited=rows.map(r=>r.knownAt>cutoff?{...r,y:999}:r);
+A.deepEqual(W.train(edited,cutoff),m);A.ok(Number.isFinite(W.predict(m,[.2,.3])));
+const b=Array.from({length:160},(_,i)=>{const o=100+i*.01,c=o+Math.sin(i/3)*.1;return {t:i*W.STEP,end:(i+1)*W.STEP-1,o,h:Math.max(o,c)+.2,l:Math.min(o,c)-.2,c,v:10,buy:5+Math.sin(i),closed:true}});
+const f=W.features(b,b);A.ok(f.length);
+A.deepEqual(W.features(b.slice(0,140),b.slice(0,140)),f.filter(x=>x.i<140));
+A.throws(()=>W.features(b,b.slice(1)));
+for(const r of W.labeled(f,b))A.equal(r.knownAt,b[r.i+W.H+1].t);
+console.log("Walk-forward tests PASS: training cutoff invariant, features causal, cross-market alignment, labels mature after exit");

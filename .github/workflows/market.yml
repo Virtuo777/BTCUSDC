@@ -37,6 +37,7 @@ jobs:
       - run: node --check docs/app.js
       - run: node --check docs/forward.js
       - run: node tests/test_live_engine.js
+      - run: node tests/test_walkforward.js
       - name: Optional Google Sheets dependency
         if: github.event_name != 'push' && env.BTCUSDC_SHEET_ID != ''
         env:
@@ -60,6 +61,11 @@ jobs:
         continue-on-error: true
         timeout-minutes: 2
         run: node tests/validate_regime.js
+      - name: Frozen walk-forward research (BTC and ETH context)
+        if: github.event_name == 'push'
+        continue-on-error: true
+        timeout-minutes: 3
+        run: node tests/probe_walkforward.js
       - name: Save hourly data
         if: github.event_name != 'push'
         run: |
