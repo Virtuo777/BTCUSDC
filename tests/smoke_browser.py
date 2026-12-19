@@ -51,7 +51,7 @@ def main():
               drawChart();
               if(!document.querySelector('#chart [data-candle]'))throw Error('snapshot candles missing');
               if(document.querySelector('#strategyMode').value!=='legacy')throw Error('default V1 model not restored');
-              if(!document.querySelector('#markerStatus').textContent)throw Error('marker state missing');
+              if(!document.querySelector('#markerStatus').textContent)throw Error('marker state missing');if(!document.querySelector('#eventDeck')||!document.querySelector('#quoteSpark svg'))throw Error('glass terminal visuals missing');if(innerWidth<=650&&getComputedStyle(document.querySelector('.navigation')).position!=='fixed')throw Error('mobile bottom navigation missing');if(innerWidth>1250&&getComputedStyle(document.querySelector('.terminal-grid')).display!=='grid')throw Error('desktop glass layout missing');
               if(!window.ForwardAudit)throw Error('forward audit script missing');
               
               if(window.ForwardAudit.stats().entries!==0)throw Error('historical entries entered forward audit');
