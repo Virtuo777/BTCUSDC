@@ -1,0 +1,72 @@
+name: BTCUSDC Research Lab 24h
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/research-lab.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: btcusdc-research-lab
+  cancel-in-progress: false
+jobs:
+  initialize:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - run: node tests/test_lab.js
+      - run: |
+          mkdir -p lab-output
+          python -c 'import json,time; t=int(time.time()*1000); json.dump(dict(started=t,deadline=t+86400000,variants=500,scope="full",target=10,real_orders=False),open("lab-output/session.json","w"))'
+          node research/lab.js history || echo "Historical data unavailable; continue prospective collection"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lab-init
+          path: lab-output/
+  observe:
+    needs: initialize
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    strategy:
+      max-parallel: 1
+      fail-fast: false
+      matrix:
+        part: [1,2,3,4,5]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with:
+          name: lab-init
+          path: lab-output
+      - run: python research/lab_collect.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: lab-observations-${{ matrix.part }}
+          path: lab-output/snapshots.jsonl
+          if-no-files-found: warn
+  report:
+    needs: [initialize,observe]
+    if: always() && needs.initialize.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with:
+          name: lab-init
+          path: lab-output
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: lab-observations-*
+          path: collected
+      - run: |
+          find collected -name snapshots.jsonl -exec cat {} + > lab-output/snapshots.jsonl
+          node research/lab.js finish
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: lab-final-report
+          path: lab-output/
