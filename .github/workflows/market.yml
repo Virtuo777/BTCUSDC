@@ -39,6 +39,7 @@ jobs:
       - run: node tests/test_live_engine.js
       - run: node tests/test_walkforward.js
       - run: node tests/test_target.js
+      - run: node tests/test_barrier.js
       - name: Optional Google Sheets dependency
         if: github.event_name != 'push' && env.BTCUSDC_SHEET_ID != ''
         env:
@@ -72,6 +73,11 @@ jobs:
         continue-on-error: true
         timeout-minutes: 3
         run: node tests/probe_ensemble.js
+      - name: V7 barrier payoff research on earlier windows
+        if: github.event_name == 'push'
+        continue-on-error: true
+        timeout-minutes: 3
+        run: node tests/probe_barrier.js
       - name: Save hourly data
         if: github.event_name != 'push'
         run: |
