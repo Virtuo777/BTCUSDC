@@ -50,6 +50,8 @@ def main():
               if(typeof state==='undefined'||!state.bars.length)return;
               drawChart();
               if(!document.querySelector('#chart [data-candle]'))throw Error('snapshot candles missing');
+              if(!window.ForwardAudit||!document.querySelector('.forward-summary'))throw Error('forward audit view missing');
+              if(window.ForwardAudit.stats().entries!==0)throw Error('historical entries entered forward audit');
               if(!document.querySelector('#performanceStrip').textContent.includes('Trafność netto'))throw Error('performance missing');
               if(document.documentElement.scrollWidth>innerWidth+2)throw Error('horizontal page overflow '+innerWidth+' / '+document.documentElement.scrollWidth);
               if(!document.querySelector('#ohlc .ohlc-item')||!document.querySelector('#emaLegend span'))throw Error('structured chart readout missing');
@@ -113,7 +115,7 @@ def main():
         </script>"""
         html=(docs/"index.html").read_text()
         # Inline scripts and fixture eliminate virtual-time/network races without changing production files.
-        for filename in ("engine.js","app.js"):
+        for filename in ("engine.js","app.js","forward.js"):
             pattern=r'<script src="'+re.escape(filename)+r'[^"]*"></script>'
             code=(docs/filename).read_text().replace("</script","<\\/script")
             html=re.sub(pattern,lambda m:"<script>"+code+"</script>",html)

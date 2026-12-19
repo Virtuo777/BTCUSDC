@@ -40,7 +40,7 @@ async function depthSnapshot(){try{
  if(state.context)saveContext(state.context,{at:Date.now()+state.clockOffset,spread:100*(a[0][0]-b[0][0])/mid,imbalance:100*(bv-av)/(bv+av),coverage:b.at(-1)[0]<=mid*.999&&a.at(-1)[0]>=mid*1.001});
  delete state.errors.depth;
  }catch(e){state.errors.depth=cleanError(e)}}
-function renderPerformance(){const p=$("performanceStrip");if(!p)return;p.replaceChildren();if($("strategyMode").value==="legacy"){empty(p,"Wynik kapitałowy dostępny dla modeli V2–V4 z określonym wyjściem.");return}performanceCards(p);if(window.ForwardAudit)window.ForwardAudit.render(p,true)}
+function renderPerformance(){const p=$("performanceStrip");if(!p)return;p.replaceChildren();if($("strategyMode").value==="legacy"){empty(p,"Wynik kapitałowy dostępny dla modeli V2–V4 z określonym wyjściem.");}else performanceCards(p);if(window.ForwardAudit)window.ForwardAudit.render(p,true)}
 function performanceCards(p){
  const v=E.performance(state.calc,state.bars,E.intervals[state.interval]),g=add(p,"div",null,"performance-grid");
  for(const [label,value,detail,cl] of [["Trafność netto",v.winRate===null?"—":fmt(v.winRate,1)+"%",v.settled+" rozliczonych", ""],["Wynik netto",v.net===null?"—":(v.net>=0?"+":"")+fmt(v.net)+" USDC","Kapitał startowy 100 USDC",v.net>0?"green":v.net<0?"red":""],["Zyskowne / stratne",v.wins+" / "+v.losses,"Neutralne: "+v.breakeven,""],["Profit factor",v.profitFactor===null?"—":fmt(v.profitFactor),"Po kosztach",""],["Max obsunięcie",v.drawdown===null?"—":fmt(v.drawdown)+" USDC","Na zamkniętych planach",""],["Nierozliczone",(v.pending+v.missing+(v.active?1:0)).toString(),"Otwarte, luki lub brak następnej świecy",""]]){
@@ -112,7 +112,7 @@ function connect(gen){if(gen!==state.gen||state.ws||Date.now()<state.reconnectAt
    setQuote(b.c,state.lastTradeTime);$("lastTick").title="Czas wykonania transakcji Binance";
   }
   setFeed("live");
-  if(b.closed&&!alreadyClosed){derive();for(const s of state.calc.signals.filter(x=>x.t===b.t))recordObserved(interval,s,msg.E,received);recalc()}
+  if(b.closed&&!alreadyClosed){derive();for(const s of state.calc.signals.filter(x=>x.t===b.t&&x.model!=="regime-v4.0"))recordObserved(interval,s,msg.E,received);recalc()}
   else{derive();scheduleDraw();renderSide()}
  }catch(e2){state.errors.ws=cleanError(e2)}
  };
@@ -122,7 +122,7 @@ function connect(gen){if(gen!==state.gen||state.ws||Date.now()<state.reconnectAt
 function start(interval){state.gen++;stopWS();state.interval=interval;state.bars=[];state.calc={points:[],signals:[],latest:null};state.selected=null;hideTooltip();state.offset=0;state.window=100;state.hover=null;state.requesting=false;state.reconnectAt=0;state.lastAttempt=0;state.lastEvent=0;state.lastKlineEvent=0;state.lastKlineReceived=0;state.lastTradeEvent=0;state.lastTradeReceived=0;state.lastTradeTime=0;state.lastTradeId=-1;state.klineTradeId=null;state.trades=[];state.tradeLag=null;state.klineLag=null;state.source="Binance BTC/USDC";setFeed("connecting");drawNav();if(!snapshot(interval)){scheduleDraw();renderSide();renderSignalList()}loadBars(state.gen,true)}
 function restoreObserved(){try{const rows=JSON.parse(localStorage.getItem("BTCUSDC-live-signals-v1")||"[]");for(const [k,s] of rows.slice(-500)){if(typeof k==="string"&&["live-ema-breakout-v1","selective-trend-v2","adaptive-v3","regime-v4.0"].includes(s?.model)&&Array.isArray(s.reasons)&&["BUY","SELL","EXIT"].includes(s.side)&&[s.t,s.confirmed,s.price,s.stop,s.target,s.observed].every(isnum))state.observed.set(k,s)}}catch{}}
 function recordObserved(interval,s,eventTime,received){const key=interval+":"+s.id;if(state.observed.has(key))return;const c=state.context,stamp=Date.parse(c?.utc),event=c?.calendar?.items?.find(i=>Date.parse(i.utc)>s.confirmed);const upcoming=event&&isnum(stamp)&&stamp<=s.confirmed&&s.confirmed-stamp<7200000?{title:event.title,utc:event.utc,source:event.source}:null;state.observed.set(key,{...s,observed:received,exchangeEvent:eventTime,upcoming});while(state.observed.size>500)state.observed.delete(state.observed.keys().next().value);try{localStorage.setItem("BTCUSDC-live-signals-v1",JSON.stringify([...state.observed]))}catch{}}
-function origin(s){return state.observed.has(state.interval+":"+s.id)?"Zaobserwowany live (ta przeglądarka)":"Rekonstrukcja z historii"}
+function origin(s){if(s.model==="regime-v4.0")return "Rekonstrukcja V4 (osobny test LIVE w Historii)";return state.observed.has(state.interval+":"+s.id)?"Zaobserwowany live (ta przeglądarka)":"Rekonstrukcja z historii"}
 function allSignals(){return state.calc.signals||[]}
 function visible(){const end=Math.max(0,state.bars.length-state.offset),start=Math.max(0,end-state.window);const bars=state.bars.slice(start,end);if(end===state.bars.length&&bars.length&&state.feed==="live"){const result=E.tradeOverlay(bars.at(-1),state.klineTradeId,state.trades);bars[bars.length-1]=result.bar;state.overlayCount=result.applied;state.overlayGap=result.gap}else{state.overlayCount=0;state.overlayGap=false}return {start,end,bars}}
 function scheduleDraw(){if(state.renderPending)return;state.renderPending=true;requestAnimationFrame(()=>{state.renderPending=false;drawChart()})}

@@ -55,6 +55,11 @@ jobs:
         continue-on-error: true
         timeout-minutes: 1
         run: node tests/probe_live.js
+      - name: Frozen model 30-day frequency diagnostic
+        if: github.event_name == 'push'
+        continue-on-error: true
+        timeout-minutes: 2
+        run: node tests/validate_regime.js
       - name: Save hourly data
         if: github.event_name != 'push'
         run: |

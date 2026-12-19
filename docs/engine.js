@@ -257,7 +257,7 @@ function regime(bars,step,options={}){
   const flow=vol>0&&buy!==null?100*(2*buy/vol-1):null;
   const span=b.h-b.l,body=(b.c-b.o)/a.atr;
   const zone=bars.slice(i-24,i),lo=Math.min(...zone.map(x=>x.l)),hi=Math.max(...zone.map(x=>x.h)),width=(hi-lo)/a.atr;
-  const candidates=[];
+  const candidates=[];lastDecision=[];
   for(const dir of [1,-1]){
    const up=dir===1,side=up?"BUY":"SELL";
    const stretch=dir*(b.c-a.slow)/a.atr,location=span>0?(up?b.c-b.l:b.h-b.c)/span:0;
@@ -278,12 +278,12 @@ function regime(bars,step,options={}){
    const ctx=contextAt(options.context,now,dir);
    if(ctx.blocks.length){lastDecision=ctx.blocks;for(const x of ctx.blocks)rejects[x]=(rejects[x]||0)+1;continue}
    if(finite(options.requireContextAfter)&&now>=options.requireContextAfter&&(!ctx.known||!ctx.bookKnown)){lastDecision=["Brak świeżego kontekstu lub arkusza zleceń"];continue}
-   if(now-lastExit<4*step)continue;
+   if(b.t-lastExit<4*step)continue;
    const trigger=setup==="range"?"Odrzucenie wybicia zakresu z potwierdzeniem przepływu":reclaim?"Powrót do trendu po cofnięciu":"Wybicie w zgodnym trendzie";
    if(b.c-dir*risk<=0||b.c+dir*targetR*risk<=0)continue;
    candidates.push({id:b.t+":"+side+":v4",t:b.t,confirmed:now,side,price:b.c,stop:b.c-dir*risk,target:b.c+dir*targetR*risk,trigger,reasons:[trigger,"Reżim: "+(setup==="range"?"zakres":"trend")+"; szersze EMA "+hTrend.toFixed(2)+" ATR","Wolumen "+a.relative.toFixed(2)+"×; przepływ 5 świec "+flow.toFixed(1)+"%; RSI "+a.rsi.toFixed(1),"Minimalny potencjał do celu względem założonych kosztów: 2×",...ctx.notes],invalidation:"Ochrona od +0,45R, wyjście przy utracie impetu, ryzyku, celu lub limicie czasu. Decyzje na zamknięciu.",model:MODEL,setup,risk,rsi:a.rsi,relative:a.relative,atr:a.atr,flow,contextKnown:ctx.known});
   }
-  if(candidates.length!==1){if(!lastDecision.length||lastDecision[0]==="Prowadzenie planu"||lastDecision[0]==="Plan zakończony")lastDecision=["Brak jednoznacznego układu trendu lub odrzucenia zakresu z odpowiednim potencjałem po kosztach"];continue}
+  if(candidates.length!==1){if(!lastDecision.length)lastDecision=["Brak jednoznacznego układu trendu lub odrzucenia zakresu z odpowiednim potencjałem po kosztach"];continue}
   const s=candidates[0];events.push(s);active={...s,index:i,trailing:s.stop,lastR:0,peakR:0};lastDecision=["Warunki spełnione"];
  }
  return {...base,signals:events,active,trades,rejects,lastDecision,legacy:base.signals,lastExit};

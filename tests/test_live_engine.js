@@ -106,3 +106,16 @@ seeded[101]=bar(101,100,98);
 const exit4=E.regime(seeded,step,{onlyLast:true,seed:{active:seed}});
 assert.equal(exit4.signals.length,1);assert.equal(exit4.signals[0].side,"EXIT");assert.equal(exit4.signals[0].reason,"STOP");
 console.log("V4 PASS: causal prefixes, range abstention, context age, seeded forward exit");
+
+const regimeFixture=Array.from({length:160},(_,i)=>{const p=100+Math.floor(i/2)*.08;return bar(i,p,p+(i%2===0?.12:-.04))});
+const high4=Math.max(...regimeFixture.slice(-20).map(b=>b.h)),b4=bar(160,regimeFixture.at(-1).c,high4+.13,3);b4.h=b4.c+.04;b4.l=b4.o-.04;
+const r4=[...regimeFixture,b4],s4=E.regime(r4,step).signals.at(-1);
+assert.equal(s4.side,"BUY");assert.equal(s4.setup,"trend");
+assert.equal(E.regime(r4,step,{onlyLast:true,requireContextAfter:0}).signals.length,0);
+const snap4={at:b4.end-1000,stamp:b4.end-1000,book:{at:b4.end-1000,spread:.01,coverage:true,imbalance:10},events:[],news:[]};
+assert.equal(E.regime(r4,step,{onlyLast:true,requireContextAfter:0,context:[snap4]}).signals.at(-1).side,"BUY");
+assert.equal(E.regime(r4,step,{onlyLast:true,requireContextAfter:0,context:[{...snap4,events:[{t:b4.end+1000,title:"FOMC"}]}]}).signals.length,0);
+assert.equal(E.regime(r4,step,{onlyLast:true,requireContextAfter:0,context:[{...snap4,at:b4.end+2000}]}).signals.length,0);
+const mirrored4=r4.map(b=>({...b,o:250-b.o,h:250-b.l,l:250-b.h,c:250-b.c,buy:b.v-b.buy}));
+assert.equal(E.regime(mirrored4,step).signals.at(-1).side,"SELL");
+console.log("V4 positive BUY/SELL and fresh-context/event veto PASS");
