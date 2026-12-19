@@ -66,6 +66,7 @@ def main():
               drawChart();
               const marker=document.querySelector('#chart [data-marker]');
               if(!marker)throw Error('live marker missing');
+              if(!['BUY','SELL'].includes(marker.textContent.trim()))throw Error('marker contains redundant price/time text');
               const signal=state.calc.signals.find(x=>x.id===marker.dataset.marker);
               if(+marker.dataset.signalTime!==signal.confirmed||+marker.dataset.signalPrice!==signal.price||!marker.querySelector('[data-signal-anchor]'))throw Error('exact signal anchor missing');
               const next=make(81,finalBar[4],finalBar[4],1);
