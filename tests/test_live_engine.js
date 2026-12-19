@@ -125,3 +125,5 @@ assert.ok(!E.contextAt([{...snap4,venue:{at:snap4.at-180000,difference:.8}}],b4.
 console.log("Cross-venue risk veto only on recent verified comparison PASS");
 
 const view3=E.adaptive(r4,step);assert.equal(view3.signals.at(-1).side,"BUY");const entry3=view3.signals.at(-1);assert.equal(E.adaptive([...r4,bar(161,entry3.price,entry3.stop-.1,2)],step).signals.at(-1).side,"EXIT");assert.equal(E.adaptive(mirrored4,step).signals.at(-1).side,"SELL");console.log("Restored V3 view: BUY, SELL and EXIT verified");
+
+const evt={confirmed:15*60000,price:101.25};const hbar={t:0};assert.deepEqual(E.projectSignal(evt,[hbar],3600000),{index:0,fraction:.25,price:101.25,time:900000});assert.equal(E.projectSignal(evt,[{t:0}],900000).fraction,1);assert.equal(E.projectSignal(evt,[{t:840000}],60000).fraction,1);assert.equal(E.projectSignal(evt,[{t:900000}],60000),null);assert.equal(E.projectSignal(evt,[{t:0}],300000),null);console.log("Universal markers preserve timestamp and price on 1m, 15m and 1h PASS");

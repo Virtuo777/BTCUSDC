@@ -290,5 +290,13 @@ function regime(bars,step,options={}){
  return {...base,signals:events,active,trades,rejects,lastDecision,legacy:base.signals,lastExit};
 }
 
-const api={regime,adaptive,contextAt,performance,strategy,intervals,valid,fromREST,fromWS,merge,derive,outcome,tradeOverlay,tradeCanUpdateQuote};if(typeof module!=="undefined")module.exports=api;else root.BTCSignal=api;
+// Project a confirmed event into a display candle, preserving the original timestamp and price.
+function projectSignal(signal,bars,step){
+ if(!finite(signal?.confirmed)||!finite(signal.price)||!finite(step)||step<=0)return null;
+ const t=Math.floor((signal.confirmed-1)/step)*step;
+ const index=bars.findIndex(b=>b.t===t);
+ if(index<0)return null;
+ return {index,fraction:Math.max(0,Math.min(1,(signal.confirmed-t)/step)),price:signal.price,time:signal.confirmed};
+}
+const api={projectSignal,regime,adaptive,contextAt,performance,strategy,intervals,valid,fromREST,fromWS,merge,derive,outcome,tradeOverlay,tradeCanUpdateQuote};if(typeof module!=="undefined")module.exports=api;else root.BTCSignal=api;
 })(typeof globalThis!=="undefined"?globalThis:this);

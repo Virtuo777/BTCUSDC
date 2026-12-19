@@ -12,3 +12,5 @@
 .forward-summary{margin:12px 0;padding:12px;border:1px solid #292929;border-radius:7px;background:#090909}.forward-summary h3{margin:0 0 8px}.forward-summary p{margin:5px 0}.forward-summary table{font-size:11px}.forward-summary .performance-grid{margin:8px 0}.forward-summary .table-scroll{max-height:210px}
 
 .signal-status{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:6px 12px;border-top:1px solid #222;color:#aaa;font-size:11px}.signal-status button{font-size:11px;padding:4px 8px}.signal-status button:disabled{opacity:.45;cursor:default}
+
+.signal-source-label{display:flex;align-items:center;gap:4px;font-size:10px;color:#a3a3a3}.signal-source-label select{background:#111;color:#ddd;border:1px solid #333;border-radius:4px;padding:4px 6px;font:inherit;font-size:11px}

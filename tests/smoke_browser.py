@@ -71,9 +71,9 @@ def main():
               document.querySelectorAll('#tabs button')[0].click();
               document.querySelector('#zoomIn').click();document.querySelector('#toggleEMA').click();
               if(!document.querySelector('#feedStatus').textContent.includes('ARCHIWALNE'))throw Error('snapshot mislabeled');
-              document.querySelector('#strategyMode').value='legacy';window.__mode='live';stage='live';start('1m');
+              document.querySelector('#strategyMode').value='legacy';document.querySelector('#signalInterval').value='1m';window.__mode='live';stage='live';startSignalSource('1m');start('1m');
             }else if(stage==='live'){
-              if(state.feed!=='live')return;
+              if(state.feed!=='live'||!allSignals().length)return;
               drawChart();
               const marker=document.querySelector('#chart [data-marker]');
               if(!marker)throw Error('live marker missing');
@@ -102,9 +102,9 @@ def main():
               const make2=(i,o,c,v=1)=>({t:base2+i*step2,o,c,h:Math.max(o,c)+.2,l:Math.min(o,c)-.2,v,buy:v*.6,end:base2+(i+1)*step2-1,closed:true});
               const rr=Array.from({length:100},(_,i)=>{const b=100+Math.floor(i/2)*.16;return make2(i,b,b+(i%2===0?.12:-.04))});
               const top2=Math.max(...rr.slice(-20).map(b=>b.h)),br=make2(100,rr.at(-1).c,top2+.13,3);br.h=br.c+.04;br.l=br.o-.04;rr.push(br);
-              state.bars=rr;state.offset=0;state.window=100;recalc();drawChart();
+              state.bars=rr;signalState.bars=rr;state.offset=0;state.window=100;sourceChanged();drawChart();
               if(!state.calc.active||!document.querySelector('#signalDetail').textContent.includes('Ochrona na zamknięciu'))throw Error('active plan missing');
-              const plan2=state.calc.active;state.bars=[...rr,make2(101,plan2.price,plan2.stop-.1,2)];recalc();drawChart();
+              const plan2=state.calc.active;state.bars=[...rr,make2(101,plan2.price,plan2.stop-.1,2)];signalState.bars=state.bars;sourceChanged();drawChart();
               const exitMarker=[...document.querySelectorAll('#chart [data-marker]')].find(x=>x.textContent.trim()==='EXIT');
               if(!exitMarker||state.calc.active)throw Error('EXIT marker or lifecycle missing');
               exitMarker.dispatchEvent(new MouseEvent('click',{bubbles:true}));
@@ -115,16 +115,25 @@ def main():
               const top3=Math.max(...zz.slice(-20).map(b=>b.h)),b3=make2(160,zz.at(-1).c,top3+.13,3);b3.h=b3.c+.04;b3.l=b3.o-.04;zz.push(b3);
               // Keep fixture historical relative to the browser's observation time.
               const shift=1000*step2;for(const b of zz){b.t-=shift;b.end-=shift}
-              state.bars=zz;state.offset=0;state.window=100;recalc();drawChart();
+              state.bars=zz;signalState.bars=zz;state.offset=0;state.window=100;sourceChanged();drawChart();
               if(!state.calc.active||!document.querySelector('#chart [data-marker]'))throw Error('V3 BUY missing');
               const p3=state.calc.active,exit3=make2(161,p3.price,p3.stop-.1,2);exit3.t-=shift;exit3.end-=shift;
-              state.bars=[...zz,exit3];recalc();drawChart();
+              state.bars=[...zz,exit3];signalState.bars=state.bars;sourceChanged();drawChart();
               if(![...document.querySelectorAll('#chart [data-marker]')].some(x=>x.textContent.trim()==='EXIT'))throw Error('V3 EXIT missing');
               state.window=25;state.offset=100;drawChart();
               if(document.querySelector('#chart [data-marker]'))throw Error('unexpected offscreen marker');
               document.querySelector('#lastSignal').click();drawChart();
               if(![...document.querySelectorAll('#chart [data-marker]')].some(x=>x.textContent.trim()==='EXIT'))throw Error('jump to last signal failed');
               if(!document.querySelector('#markerStatus').textContent.includes('EXIT 1'))throw Error('marker count wrong');
+              const saved=JSON.stringify(allSignals()),before=JSON.stringify(E.performance(sourceCalc(),sourceBars(),signalStep()));
+              const source=signalState.bars;
+              for(const range of ['5m','15m','1h']){
+                const ms=E.intervals[range],group=new Map();
+                for(const b of source){const t=Math.floor(b.t/ms)*ms,old=group.get(t);if(!old)group.set(t,{...b,t,end:t+ms-1});else{old.h=Math.max(old.h,b.h);old.l=Math.min(old.l,b.l);old.c=b.c;old.v+=b.v;old.buy+=b.buy}}
+                state.interval=range;state.bars=[...group.values()];state.window=100;state.offset=0;recalc();drawChart();
+                if(JSON.stringify(allSignals())!==saved||JSON.stringify(E.performance(sourceCalc(),sourceBars(),signalStep()))!==before)throw Error('chart range changed decisions or profit');
+                for(const s of allSignals()){const marker=[...document.querySelectorAll('#chart [data-marker]')].find(x=>x.dataset.marker===s.id);if(!marker||+marker.dataset.signalTime!==s.confirmed||+marker.dataset.signalPrice!==s.price)throw Error('universal marker missing or changed '+range)}
+              }
               clearInterval(timer);clearTimeout(deadline);
               document.body.dataset.test='PASS';
             }
