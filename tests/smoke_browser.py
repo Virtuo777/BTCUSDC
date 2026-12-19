@@ -51,7 +51,7 @@ def main():
               drawChart();
               if(!document.querySelector('#chart [data-candle]'))throw Error('snapshot candles missing');
               if(document.querySelector('#strategyMode').value!=='legacy')throw Error('default V1 model not restored');
-              if(!document.querySelector('#markerStatus').textContent)throw Error('marker state missing');if(!document.querySelector('#eventDeck')||!document.querySelector('#quoteSpark svg'))throw Error('glass terminal visuals missing');if(innerWidth<=650&&getComputedStyle(document.querySelector('.navigation')).position!=='fixed')throw Error('mobile bottom navigation missing');if(innerWidth>1250&&getComputedStyle(document.querySelector('.terminal-grid')).display!=='grid')throw Error('desktop glass layout missing');
+              if(!document.querySelector('#markerStatus').textContent)throw Error('marker state missing');if(!document.querySelector('#eventDeck')||!document.querySelector('#quoteSpark svg'))throw Error('glass terminal visuals missing');if(innerWidth<=650&&getComputedStyle(document.querySelector('.phone-nav')).position!=='fixed')throw Error('mobile bottom navigation missing');if(!document.querySelector('#signalStrength svg'))throw Error('signal ring missing');if(innerWidth>1250&&getComputedStyle(document.querySelector('.terminal-grid')).display!=='grid')throw Error('desktop glass layout missing');
               if(!window.ForwardAudit)throw Error('forward audit script missing');
               
               if(window.ForwardAudit.stats().entries!==0)throw Error('historical entries entered forward audit');
@@ -150,7 +150,9 @@ def main():
             pattern=r'<script src="'+re.escape(filename)+r'[^"]*"></script>'
             code=(docs/filename).read_text().replace("</script","<\\/script")
             html=re.sub(pattern,lambda m:"<script>"+code+"</script>",html)
-        html=html.replace("<script>",setup+"<script>",1).replace("</body>",check+"</body>")
+        html=html.replace("<script>",setup+"<script>",1)
+        (docs/"preview.html").write_text(html)
+        html=html.replace("</body>",check+"</body>")
         (docs/"index.html").write_text(html)
         http=ThreadingHTTPServer(("127.0.0.1",0),partial(SimpleHTTPRequestHandler,directory=str(docs)))
         Thread(target=http.serve_forever,daemon=True).start()
@@ -162,5 +164,11 @@ def main():
                     body=re.search(r'<body[^>]*>',r.stdout)
                     raise RuntimeError("Browser smoke failed "+size+": "+(reason[1] if reason else str(body.group(0) if body else "no body"))+" / "+r.stderr[-300:])
                 print("Browser smoke PASS "+size+": responsive layout, generated snapshot, seven pages, live fixture, marker and dialog")
+                if size in ("1440,900","390,844"):
+                    out=Path.cwd()/"visual-review";out.mkdir(exist_ok=True)
+                    shot=out/("desktop.png" if size=="1440,900" else "mobile.png")
+                    subprocess.run([chrome,"--window-size="+size,"--headless","--disable-gpu","--no-sandbox","--disable-dev-shm-usage","--disable-background-networking","--virtual-time-budget=3000","--screenshot="+str(shot),"--user-data-dir="+str(Path(tmp)/("preview-"+size)),"http://127.0.0.1:"+str(http.server_port)+"/preview.html"],capture_output=True,timeout=60,check=True)
+                    if not shot.exists():raise RuntimeError("Missing visual preview "+size)
+                    print("Visual review screenshot saved "+shot.name)
         finally:http.shutdown()
 if __name__=="__main__":main()

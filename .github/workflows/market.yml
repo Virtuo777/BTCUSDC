@@ -22,7 +22,7 @@ jobs:
     timeout-minutes: 10
     environment:
       name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
+      url: ${{ steps.deploy_retry.outputs.page_url || steps.deploy.outputs.page_url }}
     steps:
       - uses: actions/checkout@v5
         timeout-minutes: 3
@@ -54,6 +54,12 @@ jobs:
       - name: Browser smoke test
         if: github.event_name != 'schedule'
         run: python tests/smoke_browser.py
+      - uses: actions/upload-artifact@v4
+        if: github.event_name != 'schedule'
+        with:
+          name: glass-visual-review
+          path: visual-review/
+          if-no-files-found: error
       - name: Real Binance BTCUSDC stream diagnostic
         if: github.event_name != 'schedule'
         continue-on-error: true
@@ -98,3 +104,10 @@ jobs:
           path: docs
       - uses: actions/deploy-pages@v4
         id: deploy
+        continue-on-error: true
+      - name: Retry Pages deployment after transient error
+        if: steps.deploy.outcome == 'failure'
+        run: sleep 10
+      - uses: actions/deploy-pages@v4
+        id: deploy_retry
+        if: steps.deploy.outcome == 'failure'
