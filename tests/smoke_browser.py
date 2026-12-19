@@ -68,8 +68,8 @@ def main():
                 if(/HTTP (403|404|451|429)|Traceback|Failed to fetch/.test(document.querySelector('#panel').textContent))throw Error('raw technical error visible '+i);
                 if(document.documentElement.scrollWidth>innerWidth+2)throw Error('view overflow '+i);
                 if(i===2&&!document.querySelector('.desk-kpis'))throw Error('analysis redesign missing');
-                if(i===3&&!document.querySelector('.news-list'))throw Error('news redesign missing');
-                if(i===4&&!document.querySelector('.desk-block'))throw Error('calendar redesign missing');
+                if(i===3&&!document.querySelector('.news-list'))throw Error('news redesign missing');if(i===3&&state.context.news?.items?.length&&!document.querySelector('.forecast-box'))throw Error('news forecast missing');if(i===1&&!document.querySelector('.visual-donut'))throw Error('signal donut missing');
+                if(i===4&&!document.querySelector('.desk-block'))throw Error('calendar redesign missing');if(i===4&&nextEvent()&&!document.querySelector('.forecast-box'))throw Error('calendar forecast missing');
                 if(i===5&&(!document.querySelector('.research-link')||!document.querySelector('.forward-summary')))throw Error('history redesign missing');
               }
               document.querySelectorAll('#tabs button')[0].click();
