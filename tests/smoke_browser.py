@@ -91,6 +91,18 @@ def main():
               document.querySelector('#closeDialog').click();
               document.querySelector('#strategyMode').value='selective';document.querySelector('#strategyMode').dispatchEvent(new Event('change'));
               if(!document.querySelector('#signalDetail').textContent.includes('WSTRZYMAJ')&&!state.calc.active)throw Error('selective wait missing');
+              const step2=60000,base2=boundary-105*step2;
+              const make2=(i,o,c,v=1)=>({t:base2+i*step2,o,c,h:Math.max(o,c)+.2,l:Math.min(o,c)-.2,v,buy:v*.6,end:base2+(i+1)*step2-1,closed:true});
+              const rr=Array.from({length:100},(_,i)=>{const b=100+Math.floor(i/2)*.16;return make2(i,b,b+(i%2===0?.12:-.04))});
+              const top2=Math.max(...rr.slice(-20).map(b=>b.h)),br=make2(100,rr.at(-1).c,top2+.13,3);br.h=br.c+.04;br.l=br.o-.04;rr.push(br);
+              state.bars=rr;state.offset=0;state.window=100;recalc();drawChart();
+              if(!state.calc.active||!document.querySelector('#signalDetail').textContent.includes('Ochrona na zamknięciu'))throw Error('active plan missing');
+              const plan2=state.calc.active;state.bars=[...rr,make2(101,plan2.price,plan2.stop-.1,2)];recalc();drawChart();
+              const exitMarker=[...document.querySelectorAll('#chart [data-marker]')].find(x=>x.textContent.trim()==='EXIT');
+              if(!exitMarker||state.calc.active)throw Error('EXIT marker or lifecycle missing');
+              exitMarker.dispatchEvent(new MouseEvent('click',{bubbles:true}));
+              if(!document.querySelector('#dialogBody').textContent.includes('zamknął plan'))throw Error('EXIT explanation missing');
+              document.querySelector('#closeDialog').click();
               clearInterval(timer);clearTimeout(deadline);
               document.body.dataset.test='PASS';
             }
