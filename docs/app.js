@@ -37,9 +37,13 @@ async function loadBars(gen,initial=false){if(gen!==state.gen||state.requesting)
  const incoming=raw.map(r=>E.fromREST(r,step,now));
  if(!contiguous(incoming,step)||incoming.at(-1).t>now||now-incoming.at(-1).t>step+30000)throw Error("Luka lub nieaktualne świece");
  // Replace overlapping snapshots with newer REST values; confirmed candles never revert to open.
- const prior=initial?[]:state.bars;let combined=[...prior];for(const b of incoming){if(!b.closed&&state.feed==="live"&&state.bars.some(x=>x.t===b.t))continue;combined=E.merge(combined,b,step)}
+ const prior=initial?[]:state.bars;let combined=[...prior];for(const b of incoming){
+ const current=state.feed==="live"?state.bars.find(x=>x.t===b.t):null;
+ combined=E.merge(combined,current&&!b.closed?current:b,step)
+ }
+ if(state.feed==="live"&&state.bars.at(-1)?.t>combined.at(-1)?.t)for(const b of state.bars.filter(x=>x.t>combined.at(-1).t))combined=E.merge(combined,b,step);
  if(!contiguous(combined,step))combined=incoming;
- state.bars=combined;state.source="Binance BTC/USDC";state.lastEvent=Date.now();if(state.feed!=="live"){state.klineTradeId=null;state.trades=[];setQuote(combined.at(-1).c,Math.min(now,combined.at(-1).end));}
+ state.bars=combined;state.source="Binance BTC/USDC";state.lastEvent=Date.now();if(state.feed!=="live"){state.klineTradeId=null;state.trades=[];setQuote(combined.at(-1).c,Math.min(now,combined.at(-1).end));$("lastTick").title="Czas migawki REST"} 
  setFeed(state.ws?.readyState===WebSocket.OPEN&&state.feed==="live"?"live":"rest");recalc();
  if(!state.ws)connect(gen);
  }catch(e){if(gen!==state.gen)return;state.errors.feed=cleanError(e);if(state.feed!=="live"||Date.now()-state.lastEvent>20000){if(!state.bars.length)snapshot(interval);setFeed(state.bars.length?"snapshot":"offline",cleanError(e))}if(!state.ws)connect(gen)}
@@ -56,7 +60,8 @@ function connect(gen){if(gen!==state.gen||state.ws||Date.now()<state.reconnectAt
    if(!Number.isSafeInteger(t.id)||!isnum(t.price)||t.price<=0||!isnum(t.qty)||t.qty<=0||!isnum(t.time)||Math.abs(serverNow-t.time)>30000||t.id<=state.lastTradeId)return;
    state.lastTradeId=t.id;state.lastTradeTime=t.time;state.lastTradeEvent=msg.E;state.lastTradeReceived=received;state.tradeLag=Math.max(0,Math.round(serverNow-msg.E));
    state.trades.push(t);if(state.trades.length>4000)state.trades.splice(0,state.trades.length-4000);
-   setQuote(t.price,t.time);scheduleDraw();return;
+   if(E.tradeCanUpdateQuote(t.id,state.klineTradeId)){setQuote(t.price,t.time);$("lastTick").title="Czas wykonania transakcji Binance"}
+   scheduleDraw();return;
   }
   const k=msg.k;if(k?.s!=="BTCUSDC"||k.i!==interval||msg.E<state.lastKlineEvent)return;
   const b=E.fromWS(k,step),last=state.bars.at(-1);
@@ -68,7 +73,11 @@ function connect(gen){if(gen!==state.gen||state.ws||Date.now()<state.reconnectAt
   state.klineTradeId=Number.isSafeInteger(k.L)&&k.L>=0?k.L:null;
   if(state.klineTradeId!==null)state.trades=state.trades.filter(t=>t.id>state.klineTradeId);
   else state.trades=[];
-  if(!state.lastTradeTime||state.klineTradeId===null||state.lastTradeId<=state.klineTradeId)setQuote(b.c,state.lastTradeTime||msg.E);
+  if(!state.lastTradeTime||state.klineTradeId===null||state.lastTradeId<state.klineTradeId){
+   setQuote(b.c,msg.E);$("lastTick").title="Czas komunikatu oficjalnej świecy (nie czas transakcji)";
+  }else if(state.lastTradeId===state.klineTradeId){
+   setQuote(b.c,state.lastTradeTime);$("lastTick").title="Czas wykonania transakcji Binance";
+  }
   setFeed("live");
   if(b.closed&&!alreadyClosed){derive();for(const s of state.calc.signals.filter(x=>x.t===b.t))recordObserved(interval,s,msg.E,received);recalc()}
   else{derive();scheduleDraw();renderSide()}
@@ -82,7 +91,7 @@ function restoreObserved(){try{const rows=JSON.parse(localStorage.getItem("BTCUS
 function recordObserved(interval,s,eventTime,received){const key=interval+":"+s.id;if(state.observed.has(key))return;const c=state.context,stamp=Date.parse(c?.utc),event=c?.calendar?.items?.find(i=>Date.parse(i.utc)>s.confirmed);const upcoming=event&&isnum(stamp)&&stamp<=s.confirmed&&s.confirmed-stamp<7200000?{title:event.title,utc:event.utc,source:event.source}:null;state.observed.set(key,{...s,observed:received,exchangeEvent:eventTime,upcoming});while(state.observed.size>500)state.observed.delete(state.observed.keys().next().value);try{localStorage.setItem("BTCUSDC-live-signals-v1",JSON.stringify([...state.observed]))}catch{}}
 function origin(s){return state.observed.has(state.interval+":"+s.id)?"Zaobserwowany live (ta przeglądarka)":"Rekonstrukcja z historii"}
 function allSignals(){return state.calc.signals}
-function visible(){const end=Math.max(0,state.bars.length-state.offset),start=Math.max(0,end-state.window);const bars=state.bars.slice(start,end);if(end===state.bars.length&&bars.length&&state.feed==="live"){const result=E.tradeOverlay(bars.at(-1),state.klineTradeId,state.trades);bars[bars.length-1]=result.bar;state.overlayCount=result.applied;state.overlayGap=result.gap}return {start,end,bars}}
+function visible(){const end=Math.max(0,state.bars.length-state.offset),start=Math.max(0,end-state.window);const bars=state.bars.slice(start,end);if(end===state.bars.length&&bars.length&&state.feed==="live"){const result=E.tradeOverlay(bars.at(-1),state.klineTradeId,state.trades);bars[bars.length-1]=result.bar;state.overlayCount=result.applied;state.overlayGap=result.gap}else{state.overlayCount=0;state.overlayGap=false}return {start,end,bars}}
 function scheduleDraw(){if(state.renderPending)return;state.renderPending=true;requestAnimationFrame(()=>{state.renderPending=false;drawChart()})}
 let geom=null;
 function chartSize(){const r=$("chart").getBoundingClientRect();return {w:Math.max(300,Math.round(r.width||800)),h:Math.max(300,Math.round(r.height||500))}}
@@ -126,7 +135,7 @@ function drawChart(){const root=$("chart");root.replaceChildren();if($("terminal
   root.append(g)
  }
  if(state.hover!=null&&state.hover>=0&&state.hover<bars.length){const b=bars[state.hover],x=X(state.hover);root.append(svg("line",{id:"crosshair",x1:x,x2:x,y1:T,y2:h-B,stroke:"#71839b","stroke-dasharray":"3 3","pointer-events":"none"}));updateOHLC(b)}else updateOHLC(bars.at(-1));
- $("chartSource").textContent=state.source+" · "+state.interval+" · "+(state.feed==="snapshot"?"archiwum":"świece UTC");$("chartInfo").textContent=bars.length+" świec · "+(bars.at(-1).closed?"ostatnia zamknięta":"ostatnia w trakcie")+" · EMA 9 / 21 / 50";
+ $("chartSource").textContent=state.source+" · "+state.interval+" · "+(state.feed==="snapshot"?"archiwum":"świece UTC");$("chartInfo").textContent=bars.length+" świec · "+(bars.at(-1).closed?"ostatnia zamknięta":"ostatnia w trakcie")+" · kółko: cena i moment zamknięcia";
 }
 function updateOHLC(b){if(!b)return;$("ohlc").textContent="O "+fmt(b.o)+"   H "+fmt(b.h)+"   L "+fmt(b.l)+"   C "+fmt(b.c)+"   V "+fmt(b.v,3)+" BTC · "+tm(b.t)}
 function showTooltip(s,x,y){state.tooltipSignal=s.id;const t=$("chartTooltip");t.replaceChildren();add(t,"h3",s.side+" · "+fmt(s.price)+" USDC",tone(s.side));add(t,"small","Zamknięcie: "+dt(s.confirmed)+" · "+origin(s));if(isnum(s.exchangeEvent))add(t,"small","Giełda wysłała: "+dt(s.exchangeEvent)+" · "+(s.exchangeEvent%1000).toString().padStart(3,"0")+" ms");for(const reason of s.reasons)add(t,"p",reason);add(t,"p",s.invalidation,"muted");if(s.upcoming)add(t,"p","Najbliższy termin w kontekście sygnału: "+s.upcoming.title+" · "+dt(s.upcoming.utc),"gold");add(t,"p","Kliknij po poziomy i wynik testu.","muted");t.hidden=false;const wrap=$("chartWrap");t.style.left=Math.max(6,Math.min(x+12,wrap.clientWidth-t.offsetWidth-6))+"px";t.style.top=Math.max(6,Math.min(y+8,wrap.clientHeight-t.offsetHeight-6))+"px"}
@@ -157,5 +166,5 @@ $("chart").addEventListener("pointerup",()=>state.drag=null);$("chart").addEvent
 function zoom(delta){state.window=Math.max(25,Math.min(350,state.window+delta));state.offset=Math.min(state.offset,Math.max(0,state.bars.length-state.window));state.hover=null;scheduleDraw()}
 $("chart").addEventListener("wheel",e=>{e.preventDefault();zoom(e.deltaY>0?15:-15)},{passive:false});
 $("zoomIn").onclick=()=>zoom(-20);$("zoomOut").onclick=()=>zoom(20);$("resetView").onclick=()=>{state.offset=0;state.window=100;scheduleDraw()};$("expand").onclick=()=>{$("terminal").classList.toggle("expanded");scheduleDraw()};$("refresh").onclick=()=>{start(state.interval);ticker();context()};$("closeDialog").onclick=closeSignal;$("dialog").onclick=e=>{if(e.target===$("dialog"))closeSignal()};document.addEventListener("keydown",e=>{if(e.key==="Escape")closeSignal()});for(const id of ["toggleEMA","toggleSignals","toggleVolume"])$(id).onchange=scheduleDraw;
-new ResizeObserver(scheduleDraw).observe($("chartWrap"));document.addEventListener("visibilitychange",()=>{if(!document.hidden){if(state.ws?.readyState!==WebSocket.OPEN)start(state.interval);else loadBars(state.gen,true);ticker();context();clocks()}});
+new ResizeObserver(scheduleDraw).observe($("chartWrap"));document.addEventListener("visibilitychange",()=>{if(!document.hidden){if(state.ws?.readyState!==WebSocket.OPEN)start(state.interval);else loadBars(state.gen,false);ticker();context();clocks()}});
 restoreObserved();drawNav();context();ticker();start(state.interval);setInterval(clocks,1000);setInterval(ticker,30000);setInterval(context,60000);

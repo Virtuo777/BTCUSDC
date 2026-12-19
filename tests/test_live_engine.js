@@ -36,3 +36,6 @@ assert.equal(E.tradeOverlay(official,100,[trade(101,105),trade(101,105)]).applie
 assert.equal(produced.find(s=>s.t===candidate.t).confirmed,candidate.end+1);
 assert.equal(produced.find(s=>s.t===candidate.t).price,candidate.c);
 console.log("PASS: exact signal close/price; sequential trade OHLCV overlay; gaps, duplicates, closed bars");
+
+assert.equal(E.tradeCanUpdateQuote(99,100),false);assert.equal(E.tradeCanUpdateQuote(100,100),true);assert.equal(E.tradeCanUpdateQuote(101,100),true);assert.equal(E.tradeCanUpdateQuote(101,null),true);
+console.log("PASS: delayed trades cannot overwrite a newer official quote");

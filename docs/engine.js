@@ -7,6 +7,9 @@ function valid(b,step){return b&&[b.t,b.o,b.h,b.l,b.c,b.v,b.end].every(finite)&&
 function fromREST(r,step,asof){const b={t:+r[0],o:+r[1],h:+r[2],l:+r[3],c:+r[4],v:+r[5],end:+r[6],buy:r.length>9?+r[9]:null,closed:+r[6]<asof};if(!valid(b,step))throw Error("Nieprawidłowa świeca");if(!finite(b.buy)||b.buy<0||b.buy>b.v)b.buy=null;return b}
 function fromWS(k,step){const b={t:+k.t,o:+k.o,h:+k.h,l:+k.l,c:+k.c,v:+k.v,end:+k.T,buy:+k.V,closed:k.x===true};if(!valid(b,step))throw Error("Nieprawidłowa świeca");if(!finite(b.buy)||b.buy<0||b.buy>b.v)b.buy=null;return b}
 // Apply only consecutive, actual trades after the official kline's last trade ID.
+function tradeCanUpdateQuote(tradeId,klineId){
+ return Number.isSafeInteger(tradeId)&&(!Number.isSafeInteger(klineId)||tradeId>=klineId);
+}
 function tradeOverlay(b,lastId,trades){
  if(!b||b.closed||!Number.isSafeInteger(lastId)||lastId<0)return {bar:b,applied:0,gap:false};
  let out={...b},next=lastId+1,applied=0;
@@ -50,5 +53,5 @@ function derive(bars,step){
  return {points,signals,latest:points.filter((_,i)=>bars[i].closed).at(-1)||null}
 }
 function outcome(signal,bars,step){let count=0;for(const b of bars){if(!b.closed||b.t<signal.confirmed)continue;if(b.t!==signal.confirmed+count*step)return {state:"LUKA DANYCH"};count++;const buy=signal.side==="BUY";if(buy?b.l<=signal.stop:b.h>=signal.stop)return {state:"SL",bars:count};if(buy?b.h>=signal.target:b.l<=signal.target)return {state:"TP",bars:count};if(count>=20)return {state:"WYGASŁ",bars:count}}return {state:"OCZEKUJE",bars:count}}
-const api={intervals,valid,fromREST,fromWS,merge,derive,outcome,tradeOverlay};if(typeof module!=="undefined")module.exports=api;else root.BTCSignal=api;
+const api={intervals,valid,fromREST,fromWS,merge,derive,outcome,tradeOverlay,tradeCanUpdateQuote};if(typeof module!=="undefined")module.exports=api;else root.BTCSignal=api;
 })(typeof globalThis!=="undefined"?globalThis:this);

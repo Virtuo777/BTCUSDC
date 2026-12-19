@@ -71,6 +71,10 @@ def main():
               drawChart();
               if(Math.abs(+document.querySelector('#chart [data-candle]:last-child')?.dataset.close-(next[4]+.5))>1e-8||state.price!==next[4]+.5||visible().bars.at(-1).c!==next[4]+.5)throw Error('trade update not reflected in candle');
               const freshMarker=document.querySelector('#chart [data-marker]');
+              state.ws.onmessage({data:JSON.stringify({data:{s:'BTCUSDC',E:boundary+30,k:{s:'BTCUSDC',i:'1m',t:next[0],T:next[6],o:next[1],h:next[4]+1.5,l:next[3],c:next[4]+1.5,v:next[5]+.5,V:next[9]+.5,L:104,x:false}}})});
+              const newer=state.price;
+              state.ws.onmessage({data:JSON.stringify({data:{e:'trade',s:'BTCUSDC',E:boundary+31,t:102,p:next[4]+.6,q:.1,T:boundary+28,m:false}})});
+              if(state.price!==newer)throw Error('out-of-order trade regressed quote');
               freshMarker.dispatchEvent(new PointerEvent('pointerenter'));
               if(document.querySelector('#chartTooltip').hidden)throw Error('tooltip missing');
               freshMarker.dispatchEvent(new MouseEvent('click',{bubbles:true}));
