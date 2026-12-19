@@ -1,0 +1,11 @@
+"use strict";
+const A=require("node:assert/strict"),S=require("../research/screen.js"),W=require("../research/walkforward.js");
+A.equal(S.candidates.length,48);A.equal(new Set(S.candidates.map(c=>c.id)).size,48);
+const bars=Array.from({length:160},(_,i)=>{const o=100+i*.01,c=o+Math.sin(i/3)*.1;return {t:i*W.STEP,end:(i+1)*W.STEP-1,o,h:Math.max(o,c)+.2,l:Math.min(o,c)-.2,c,v:10,buy:5+Math.sin(i),closed:true}});
+A.deepEqual(S.features(bars.slice(0,140),bars.slice(0,140)),S.features(bars,bars).filter(r=>r.i<140));
+const b=bars.slice();b[101]={...b[101],o:100,h:110,l:90,c:100};
+const result=S.execute(b,{i:100,atr:1},S.candidates[0],1);A.equal(result.reason,"STOP");A.ok(result.net<0);
+const r={trend:1,slowSlope:1,stretch:1,eff:.4,relative:0,ethRet:.01,flow:15,volume:2,loc:.8,body:.5,rsi:60,prevFastSide:-.1,close:102,fast:101,prevClose:100};
+A.equal(S.decide(r,S.candidates.find(c=>c.family==="pullback"&&c.strict===0)),1);
+A.throws(()=>S.holdout(bars,bars,null,[]));
+console.log("V8 PASS: fixed candidate grid, causal features, stop-first execution and holdout gate");

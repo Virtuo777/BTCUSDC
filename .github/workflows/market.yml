@@ -40,6 +40,7 @@ jobs:
       - run: node tests/test_walkforward.js
       - run: node tests/test_target.js
       - run: node tests/test_barrier.js
+      - run: node tests/test_screen.js
       - name: Optional Google Sheets dependency
         if: github.event_name != 'push' && env.BTCUSDC_SHEET_ID != ''
         env:
@@ -78,6 +79,11 @@ jobs:
         continue-on-error: true
         timeout-minutes: 3
         run: node tests/probe_barrier.js
+      - name: V8 locked 48-candidate development screen
+        if: github.event_name == 'push'
+        continue-on-error: true
+        timeout-minutes: 3
+        run: node tests/probe_screen.js
       - name: Save hourly data
         if: github.event_name != 'push'
         run: |
