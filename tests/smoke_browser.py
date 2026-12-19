@@ -1,50 +1,96 @@
+"""Real Chromium tests: generated snapshot and controlled live feed/marker interactions."""
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from http.server import ThreadingHTTPServer,SimpleHTTPRequestHandler
 from functools import partial
 from threading import Thread
-import shutil,subprocess,re
+import shutil,subprocess,re,json
 def main():
     chrome=next((p for n in ("google-chrome","chromium","chromium-browser") if (p:=shutil.which(n))),None)
     if not chrome:raise RuntimeError("No Chrome on CI runner")
     with TemporaryDirectory() as tmp:
         docs=Path(tmp)/"docs";shutil.copytree("docs",docs)
-        # Explicitly exercise real generated snapshot, independently of external browser CORS.
-        code="""<script>
-        const nativeFetch=window.fetch;
-        window.fetch=(url,opts)=>String(url).startsWith('https:')?Promise.reject(new Error('CI external stream disabled')):nativeFetch(url,opts);
-        window.WebSocket=class {constructor(){this.readyState=3}close(){}};
-        window.WebSocket.OPEN=1;
-        window.addEventListener('error',e=>{document.body.dataset.test='FAIL';document.body.dataset.reason=e.message});
-        </script>"""
+        report=json.loads((docs/"data.json").read_text())
+        data=json.dumps(report,ensure_ascii=True).replace("<","\\u003c")
+        setup="""<script>
+        window.__testReport=REPORT;
+        window.__mode='offline';
+        window.addEventListener('error',e=>{document.body.dataset.test='FAIL';document.body.dataset.reason=e.message||'browser error'});
+        window.addEventListener('unhandledrejection',e=>{document.body.dataset.test='FAIL';document.body.dataset.reason=String(e.reason)});
+        const step=60000, boundary=Math.floor(Date.now()/step)*step+step, server=boundary-1000, baseTime=boundary-81*step;
+        function make(i,o,c,v=1){return [baseTime+i*step,o,Math.max(o,c)+.2,Math.min(o,c)-.2,c,v,baseTime+(i+1)*step-1,0,0,v*.6]}
+        const fixture=Array.from({length:80},(_,i)=>{const b=100+Math.floor(i/2)*.08;return make(i,b,b+(i%2===0?.12:-.04))});
+        const hi=Math.max(...fixture.slice(-20).map(x=>x[2]));
+        const finalBar=make(80,fixture.at(-1)[4],hi+.05,3);
+        fixture.push(finalBar);
+        window.fetch=(url,opts)=>{
+          url=String(url);
+          if(url==='data.json')return Promise.resolve({ok:true,json:()=>Promise.resolve(window.__testReport)});
+          if(window.__mode==='offline')return Promise.reject(new Error('CI external stream disabled'));
+          if(url.includes('/time'))return Promise.resolve({ok:true,json:()=>Promise.resolve({serverTime:server})});
+          if(url.includes('/klines'))return Promise.resolve({ok:true,json:()=>Promise.resolve(fixture)});
+          if(url.includes('/ticker/24hr'))return Promise.resolve({ok:true,json:()=>Promise.resolve({symbol:'BTCUSDC',lastPrice:finalBar[4],highPrice:110,lowPrice:90,volume:100,priceChangePercent:1,closeTime:Date.now()})});
+          return Promise.reject(Error('unexpected URL'));
+        };
+        window.WebSocket=class {
+          constructor(url){this.readyState=window.__mode==='live'?1:3;if(this.readyState===1)setTimeout(()=>{
+            this.onopen?.();const r=finalBar;this.onmessage?.({data:JSON.stringify({s:'BTCUSDC',E:boundary+10,k:{s:'BTCUSDC',i:'1m',t:r[0],T:r[6],o:r[1],h:r[2],l:r[3],c:r[4],v:r[5],V:r[9],x:true}})});
+          },100)}
+          close(){this.readyState=3}
+        };window.WebSocket.OPEN=1;
+        </script>""".replace("REPORT",data)
         check="""<script>
+        let stage='offline';
+        const deadline=setTimeout(()=>{if(!document.body.dataset.test){document.body.dataset.test='FAIL';document.body.dataset.reason='timeout '+stage+' feed='+document.querySelector('#feedStatus').textContent+' status='+document.querySelector('#status').textContent+' bars='+(typeof state!=='undefined'?state.bars.length:'undefined')}},8000);
         const timer=setInterval(()=>{
-          if(!document.querySelector('#chart [data-candle]'))return;
-          clearInterval(timer);
+          if(document.body.dataset.test==='FAIL'){clearInterval(timer);return}
           try{
-            if(document.querySelectorAll('#tabs button').length!==7)throw Error('tab count');
-            if(document.querySelectorAll('#ranges button').length!==7)throw Error('interval count');
-            for(let i=1;i<7;i++){
-              document.querySelectorAll('#tabs button')[i].click();
-              if(document.querySelector('#secondary').hidden||!document.querySelector('#panel').children.length)throw Error('empty view '+i);
+            if(stage==='offline'){
+              if(typeof state==='undefined'||!state.bars.length)return;
+              drawChart();
+              if(!document.querySelector('#chart [data-candle]'))throw Error('snapshot candles missing');
+              if(document.querySelectorAll('#tabs button').length!==7||document.querySelectorAll('#ranges button').length!==7)throw Error('navigation count');
+              for(let i=1;i<7;i++){
+                document.querySelectorAll('#tabs button')[i].click();
+                if(document.querySelector('#secondary').hidden||!document.querySelector('#panel').children.length)throw Error('empty view '+i);
+              }
+              document.querySelectorAll('#tabs button')[0].click();
+              document.querySelector('#zoomIn').click();document.querySelector('#toggleEMA').click();
+              if(!document.querySelector('#feedStatus').textContent.includes('ARCHIWALNE'))throw Error('snapshot mislabeled');
+              window.__mode='live';stage='live';start('1m');
+            }else if(stage==='live'){
+              if(state.feed!=='live')return;
+              drawChart();
+              const marker=document.querySelector('#chart [data-marker]');
+              if(!marker)throw Error('live marker missing');
+              marker.dispatchEvent(new PointerEvent('pointerenter'));
+              if(document.querySelector('#chartTooltip').hidden)throw Error('tooltip missing');
+              marker.dispatchEvent(new MouseEvent('click',{bubbles:true}));
+              if(document.querySelector('#dialog').hidden||!document.querySelector('#dialogBody').textContent.includes('Dlaczego'))throw Error('signal dialog missing');
+              if(!state.observed.size)throw Error('live observation not recorded');
+              document.querySelector('#closeDialog').click();
+              clearInterval(timer);clearTimeout(deadline);
+              document.body.dataset.test='PASS';
             }
-            document.querySelectorAll('#tabs button')[0].click();
-            document.querySelector('#zoomIn').click();
-            document.querySelector('#toggleEMA').click();
-            if(!document.querySelector('#feedStatus').textContent.includes('ARCHIWALNE'))throw Error('snapshot mislabeled');
-            if(document.body.dataset.test!=='FAIL')document.body.dataset.test='PASS';
-          }catch(e){document.body.dataset.test='FAIL';document.body.dataset.reason=e.message}
-        },50);
+          }catch(e){document.body.dataset.test='FAIL';document.body.dataset.reason=e.message;clearInterval(timer)}
+        },100);
         </script>"""
-        html=(docs/"index.html").read_text().replace("<script src=\"engine.js",code+"<script src=\"engine.js").replace("</body>",check+"</body>")
+        html=(docs/"index.html").read_text()
+        # Inline scripts and fixture eliminate virtual-time/network races without changing production files.
+        for filename in ("engine.js","app.js"):
+            pattern=r'<script src="'+re.escape(filename)+r'[^"]*"></script>'
+            code=(docs/filename).read_text().replace("</script","<\\/script")
+            html=re.sub(pattern,lambda m:"<script>"+code+"</script>",html)
+        html=html.replace("<script>",setup+"<script>",1).replace("</body>",check+"</body>")
         (docs/"index.html").write_text(html)
         http=ThreadingHTTPServer(("127.0.0.1",0),partial(SimpleHTTPRequestHandler,directory=str(docs)))
         Thread(target=http.serve_forever,daemon=True).start()
         try:
-            r=subprocess.run([chrome,"--headless","--disable-gpu","--no-sandbox","--disable-dev-shm-usage","--disable-background-networking","--virtual-time-budget=10000","--dump-dom","--user-data-dir="+str(Path(tmp)/"chrome"),"http://127.0.0.1:"+str(http.server_port)+"/"],capture_output=True,text=True,timeout=60)
+            r=subprocess.run([chrome,"--headless","--disable-gpu","--no-sandbox","--disable-dev-shm-usage","--disable-background-networking","--virtual-time-budget=12000","--dump-dom","--user-data-dir="+str(Path(tmp)/"chrome"),"http://127.0.0.1:"+str(http.server_port)+"/"],capture_output=True,text=True,timeout=75)
             if r.returncode or 'data-test="PASS"' not in r.stdout:
                 reason=re.search(r'data-reason="([^"]*)"',r.stdout)
-                raise RuntimeError("Browser smoke failed: "+(reason[1] if reason else r.stderr[-500:]))
-            print("Browser smoke PASS: real snapshot, candlesticks, seven pages, controls, offline labeling")
+                body=re.search(r'<body[^>]*>',r.stdout)
+                raise RuntimeError("Browser smoke failed: "+(reason[1] if reason else str(body.group(0) if body else "no body"))+" / "+r.stderr[-300:])
+            print("Browser smoke PASS: generated snapshot, seven pages, controlled live candle, BUY marker, hover, dialog and observation")
         finally:http.shutdown()
 if __name__=="__main__":main()
