@@ -50,12 +50,12 @@ def main():
               if(typeof state==='undefined'||!state.bars.length)return;
               drawChart();
               if(!document.querySelector('#chart [data-candle]'))throw Error('snapshot candles missing');
-              if(document.querySelector('#strategyMode').value!=='adaptive')throw Error('default experimental model not restored');
+              if(document.querySelector('#strategyMode').value!=='legacy')throw Error('default V1 model not restored');
               if(!document.querySelector('#markerStatus').textContent)throw Error('marker state missing');
               if(!window.ForwardAudit)throw Error('forward audit script missing');
               
               if(window.ForwardAudit.stats().entries!==0)throw Error('historical entries entered forward audit');
-              if(!document.querySelector('#performanceStrip').textContent.includes('Trafność netto'))throw Error('performance missing');
+              if(!document.querySelector('#performanceStrip').textContent.includes('BUY')||!document.querySelector('#performanceStrip').textContent.includes('SELL'))throw Error('V1 signal counts missing');if(allSignals().some(s=>s.side==='EXIT'))throw Error('V1 must not generate EXIT');
               if(document.documentElement.scrollWidth>innerWidth+2)throw Error('horizontal page overflow '+innerWidth+' / '+document.documentElement.scrollWidth);
               if(!document.querySelector('#ohlc .ohlc-item')||!document.querySelector('#emaLegend span'))throw Error('structured chart readout missing');
               if(document.querySelectorAll('#tabs button').length!==7||document.querySelectorAll('#ranges button').length!==7)throw Error('navigation count');
