@@ -54,7 +54,7 @@ def main():
     report["market_requests"]=request_count()
     report["eco"]={"cached":sum(s.get("cached_count",0) for s in report["series"].values()),"new":sum(s.get("new_count",len(s["points"])) for s in report["series"].values())}
     report["completed_utc"]=datetime.now(timezone.utc).isoformat()
-    report["ui_version"]=hashlib.sha256(b"".join(Path("docs",x).read_bytes() for x in ("index.html","app.js","style.css") if Path("docs",x).exists())).hexdigest()[:16]
+    report["ui_version"]=hashlib.sha256(b"".join(Path("docs",x).read_bytes() for x in ("index.html","app.js","style.css","engine.js") if Path("docs",x).exists())).hexdigest()[:16]
     path.parent.mkdir(exist_ok=True)
     tmp=path.with_suffix(".tmp")
     tmp.write_text(json.dumps(report,ensure_ascii=False,allow_nan=False),encoding="utf-8")

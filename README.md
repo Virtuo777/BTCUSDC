@@ -1,14 +1,9 @@
-# BTCUSDC V11 ECO
+# BTCUSDC — Market Terminal
 
-Dashboard: https://virtuo777.github.io/BTCUSDC/
+https://virtuo777.github.io/BTCUSDC/
 
-The public GitHub Actions workflow collects BTC/USDC data hourly at minute 40 UTC, runs tests, and deploys GitHub Pages. Display timezone Europe/Warsaw. Scheduled runs are best effort; GitHub can delay or omit runs. Source pushes also trigger tests/deployment. The page polls every minute and displays actual report time, next scheduled time, and stale-data warnings.
+The terminal connects directly from the browser to the public Binance BTCUSDC spot market-data WebSocket and REST API. Seven candle intervals, OHLCV, EMA 9/21/50, volume, zoom, pan, hover/click BUY/SELL reasons, live trend and seven views. Signals are experimental rules based on **closed** candles; historic markers are a causal reconstruction, not historic live alerts. No trade orders, secrets or paid API required. When no live feed is available, the terminal explicitly labels cached hourly data as archival.
 
-- Market: Binance spot BTCUSDC, independently verified Kraken XBTUSDC quotes and candles; five ranges, partial candles labeled; no BTCUSD or BTCUSDT substitution.
-- ECO: reuse only closed, aligned candles; reject malformed or incomplete ranges.
-- Analysis: experimental transparent trend/ADX/ATR model, actual historical directional accuracy when sufficient non-overlapping samples exist. News and macro context are not fabricated directional signals.
-- Paper trading: hypothetical spot proxy with 100 USDC margin, 10x nominal, no actual orders; fees assumed, no genuine futures funding or liquidation model. No real-account advice or guaranteed fills.
-- Ledger: public model history and paper simulation only. Technical deployments excluded from production accuracy. Optional private Sheets mirror requires service-account secrets (see SHEETS_SETUP.md).
-- External providers can block requests; unavailable data are explicitly flagged. The verified calendar snapshots expire and require new official dates if live access remains blocked.
+GitHub Actions continues to update the broader context, news, calendar, and V11 model ledger hourly at minute 40 and deploys changes automatically. Live calculations occur when the terminal is open; on return the browser rebuilds the latest history from exchange candles. GitHub is not an always-on signal server.
 
-Tests: `python -m unittest discover -s tests -v`, `node --check docs/app.js`; browser smoke test on code pushes checks all seven tabs, five ranges, and the clock. No paid API is required by default. Never add keys or private data to this public repository.
+Tests: `python -m unittest discover -s tests -v`; `node tests/test_live_engine.js`; `python tests/smoke_browser.py` (Chrome and a generated docs/data.json needed). The paper simulation is a hypothetical spot proxy, not actual futures trading. Optional private Sheets setup is documented in SHEETS_SETUP.md.
