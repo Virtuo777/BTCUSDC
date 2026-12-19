@@ -49,10 +49,13 @@ def main():
               if(typeof state==='undefined'||!state.bars.length)return;
               drawChart();
               if(!document.querySelector('#chart [data-candle]'))throw Error('snapshot candles missing');
+              if(document.documentElement.scrollWidth>innerWidth+2)throw Error('horizontal page overflow '+innerWidth+' / '+document.documentElement.scrollWidth);
+              if(!document.querySelector('#ohlc .ohlc-item')||!document.querySelector('#emaLegend span'))throw Error('structured chart readout missing');
               if(document.querySelectorAll('#tabs button').length!==7||document.querySelectorAll('#ranges button').length!==7)throw Error('navigation count');
               for(let i=1;i<7;i++){
                 document.querySelectorAll('#tabs button')[i].click();
                 if(document.querySelector('#secondary').hidden||!document.querySelector('#panel').children.length)throw Error('empty view '+i);
+                if(document.documentElement.scrollWidth>innerWidth+2)throw Error('view overflow '+i);
               }
               document.querySelectorAll('#tabs button')[0].click();
               document.querySelector('#zoomIn').click();document.querySelector('#toggleEMA').click();
@@ -98,11 +101,12 @@ def main():
         http=ThreadingHTTPServer(("127.0.0.1",0),partial(SimpleHTTPRequestHandler,directory=str(docs)))
         Thread(target=http.serve_forever,daemon=True).start()
         try:
-            r=subprocess.run([chrome,"--headless","--disable-gpu","--no-sandbox","--disable-dev-shm-usage","--disable-background-networking","--virtual-time-budget=12000","--dump-dom","--user-data-dir="+str(Path(tmp)/"chrome"),"http://127.0.0.1:"+str(http.server_port)+"/"],capture_output=True,text=True,timeout=75)
-            if r.returncode or 'data-test="PASS"' not in r.stdout:
-                reason=re.search(r'data-reason="([^"]*)"',r.stdout)
-                body=re.search(r'<body[^>]*>',r.stdout)
-                raise RuntimeError("Browser smoke failed: "+(reason[1] if reason else str(body.group(0) if body else "no body"))+" / "+r.stderr[-300:])
-            print("Browser smoke PASS: generated snapshot, seven pages, controlled live candle, BUY marker, hover, dialog and observation")
+            for size in ("1440,900","390,844"):
+                r=subprocess.run([chrome,"--window-size="+size,"--headless","--disable-gpu","--no-sandbox","--disable-dev-shm-usage","--disable-background-networking","--virtual-time-budget=12000","--dump-dom","--user-data-dir="+str(Path(tmp)/("chrome-"+size)),"http://127.0.0.1:"+str(http.server_port)+"/"],capture_output=True,text=True,timeout=75)
+                if r.returncode or 'data-test="PASS"' not in r.stdout:
+                    reason=re.search(r'data-reason="([^"]*)"',r.stdout)
+                    body=re.search(r'<body[^>]*>',r.stdout)
+                    raise RuntimeError("Browser smoke failed "+size+": "+(reason[1] if reason else str(body.group(0) if body else "no body"))+" / "+r.stderr[-300:])
+                print("Browser smoke PASS "+size+": responsive layout, generated snapshot, seven pages, live fixture, marker and dialog")
         finally:http.shutdown()
 if __name__=="__main__":main()
