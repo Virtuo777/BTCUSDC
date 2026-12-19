@@ -64,7 +64,7 @@ def main():
               document.querySelectorAll('#tabs button')[0].click();
               document.querySelector('#zoomIn').click();document.querySelector('#toggleEMA').click();
               if(!document.querySelector('#feedStatus').textContent.includes('ARCHIWALNE'))throw Error('snapshot mislabeled');
-              window.__mode='live';stage='live';start('1m');
+              document.querySelector('#strategyMode').value='legacy';window.__mode='live';stage='live';start('1m');
             }else if(stage==='live'){
               if(state.feed!=='live')return;
               drawChart();
@@ -89,6 +89,8 @@ def main():
               if(document.querySelector('#dialog').hidden||!document.querySelector('#dialogBody').textContent.includes('Dlaczego'))throw Error('signal dialog missing');
               if(!state.observed.size)throw Error('live observation not recorded');
               document.querySelector('#closeDialog').click();
+              document.querySelector('#strategyMode').value='selective';document.querySelector('#strategyMode').dispatchEvent(new Event('change'));
+              if(!document.querySelector('#signalDetail').textContent.includes('WSTRZYMAJ')&&!state.calc.active)throw Error('selective wait missing');
               clearInterval(timer);clearTimeout(deadline);
               document.body.dataset.test='PASS';
             }

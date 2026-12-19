@@ -39,3 +39,23 @@ console.log("PASS: exact signal close/price; sequential trade OHLCV overlay; gap
 
 assert.equal(E.tradeCanUpdateQuote(99,100),false);assert.equal(E.tradeCanUpdateQuote(100,100),true);assert.equal(E.tradeCanUpdateQuote(101,100),true);assert.equal(E.tradeCanUpdateQuote(101,null),true);
 console.log("PASS: delayed trades cannot overwrite a newer official quote");
+
+const flat=Array.from({length:110},(_,i)=>bar(i,100,100+(i%2?.02:-.02)));
+assert.equal(E.strategy(flat,step).signals.length,0);
+const trendFixture=Array.from({length:100},(_,i)=>{const base=100+Math.floor(i/2)*.10;return bar(i,base,base+(i%2===0?.12:-.04),1)});
+const top=Math.max(...trendFixture.slice(-20).map(b=>b.h));
+const breakout=bar(100,trendFixture.at(-1).c,top+.13,3);
+breakout.h=breakout.c+.04;breakout.l=breakout.o-.04;
+const strong=[...trendFixture,breakout];
+const v2=E.strategy(strong,step);
+assert.ok(v2.signals.some(s=>s.side==="BUY"),"selective positive fixture");
+const entry=v2.signals.at(-1);
+assert.equal(E.strategy([...trendFixture,{...breakout,buy:null}],step).signals.length,0);
+assert.equal(E.strategy([...trendFixture,{...breakout,closed:false}],step).signals.length,0);
+const stopBar=bar(101,entry.price,entry.stop-.1,2);
+const closedPlan=E.strategy([...strong,stopBar],step);
+assert.equal(closedPlan.signals.at(-1).side,"EXIT");
+assert.equal(closedPlan.signals.at(-1).reason,"STOP");
+assert.deepEqual(closedPlan.signals.slice(0,-1),v2.signals);
+assert.equal(closedPlan.active,null);
+console.log("Selective strategy: positive fixture, missing flow, open candle, flat range, causal stop exit PASS");

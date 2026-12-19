@@ -53,5 +53,54 @@ function derive(bars,step){
  return {points,signals,latest:points.filter((_,i)=>bars[i].closed).at(-1)||null}
 }
 function outcome(signal,bars,step){let count=0;for(const b of bars){if(!b.closed||b.t<signal.confirmed)continue;if(b.t!==signal.confirmed+count*step)return {state:"LUKA DANYCH"};count++;const buy=signal.side==="BUY";if(buy?b.l<=signal.stop:b.h>=signal.stop)return {state:"SL",bars:count};if(buy?b.h>=signal.target:b.l<=signal.target)return {state:"TP",bars:count};if(count>=20)return {state:"WYGASŁ",bars:count}}return {state:"OCZEKUJE",bars:count}}
-const api={intervals,valid,fromREST,fromWS,merge,derive,outcome,tradeOverlay,tradeCanUpdateQuote};if(typeof module!=="undefined")module.exports=api;else root.BTCSignal=api;
+
+// Selective experimental policy. Every decision is made on closed candles only.
+function strategy(bars,step){
+ const base=derive(bars,step),events=[],trades=[],rejects={};let active=null,lastExit=-999,run=0,lastDecision=[];
+ const MODEL="selective-trend-v2";
+ for(let i=0;i<bars.length;i++){
+  const b=bars[i],a=base.points[i],prev=bars[i-1];if(!b.closed)break;
+  const contiguous=!!prev&&b.t===prev.t+step;run=contiguous?run+1:1;
+  if(!contiguous&&active){trades.push({...active,status:"LUKA DANYCH",exit:null});active=null;lastExit=i}
+  if(run<80||!a.ready||!finite(a.atr)||a.atr<=0){lastDecision=["Za mało kolejnych świec"];continue}
+  if(active){
+   const up=active.side==="BUY",dir=up?1:-1,r=dir*(b.c-active.price)/active.risk;
+   const hitStop=up?b.c<=active.trailing:b.c>=active.trailing;
+   const trendLost=up?b.c<a.slow&&a.fast<a.slow:b.c>a.slow&&a.fast>a.slow;
+   const reason=hitStop?(active.trailing===active.stop?"STOP":"TRAIL"):r>=3?"TP":trendLost?"TREND":i-active.index>=48?"CZAS":null;
+   if(reason){
+    const why={STOP:"Zamknięcie poza początkowym poziomem ryzyka",TRAIL:"Zamknięcie poza aktywnym poziomem ochronnym",TP:"Zamknięcie osiągnęło cel 3R",TREND:"Kurs i EMA 9 utraciły zgodność z EMA 21",CZAS:"Upłynęło 48 świec"}[reason];
+    const exit={id:b.t+":EXIT:"+active.id,t:b.t,confirmed:b.end+1,side:"EXIT",entrySide:active.side,entryId:active.id,price:b.c,stop:active.stop,target:active.target,trigger:why,reasons:[why,"Poziom ochronny przed decyzją: "+active.trailing.toFixed(2)+" USDC","Zmiana ceny odniesienia: "+r.toFixed(2)+"R"],invalidation:"Plan zamknięty. Nowe wejście wymaga potwierdzenia.",model:MODEL,reason,referenceR:r};
+    events.push(exit);trades.push({...active,status:reason,exit});active=null;lastExit=i;lastDecision=["Plan zakończony · oczekiwanie"];continue
+   }
+   if(r>=1){const next=up?Math.max(active.price,b.c-2*a.atr):Math.min(active.price,b.c+2*a.atr);active.trailing=up?Math.max(active.trailing,next):Math.min(active.trailing,next)}
+   active.lastR=r;lastDecision=["Prowadzenie aktywnego planu"];continue
+  }
+  const up=a.trend==="WZROST",down=a.trend==="SPADEK",dir=up?1:-1;
+  const look=bars.slice(i-20,i+1),path=look.slice(1).reduce((sum,x,j)=>sum+Math.abs(x.c-look[j].c),0);
+  const efficiency=path?Math.abs(b.c-look[0].c)/path:0;
+  const slope=(a.long-base.points[i-10].long)/a.atr*dir,separation=(a.fast-a.slow)/a.atr*dir;
+  const level=up?a.resistance:a.support,breakDistance=(b.c-level)*dir/a.atr,body=(b.c-b.o)*dir/a.atr;
+  const closeLocation=b.h>b.l?(up?(b.c-b.l):(b.h-b.c))/(b.h-b.l):0;
+  const conditions=[
+   [up||down,"Brak jednoznacznego trendu"],
+   [efficiency>=.32&&slope>=.30&&separation>=.20,"Trend zbyt słaby lub ruch boczny"],
+   [finite(level)&&breakDistance>=.15&&((prev.c-level)*dir<=0),"Brak potwierdzonego wybicia"],
+   [body>=.35&&closeLocation>=.65&&b.h-b.l<=3*a.atr,"Słaba świeca lub nadmierne rozciągnięcie"],
+   [finite(a.relative)&&a.relative>=1.35,"Za mały wolumen"],
+   [finite(a.flow)&&a.flow*dir>=8,"Brak zgodności agresywnego przepływu"],
+   [up?a.rsi>=53&&a.rsi<=77:down&&a.rsi>=23&&a.rsi<=47,"RSI poza zakresem"],
+   [i-lastExit>=6,"Przerwa po poprzednim planie"]
+  ];
+  lastDecision=conditions.filter(x=>!x[0]).map(x=>x[1]);
+  if(lastDecision.length){for(const x of lastDecision)rejects[x]=(rejects[x]||0)+1;continue}
+  const risk=Math.max(2*a.atr,Math.abs(b.c-level)+.5*a.atr,b.c*.002),side=up?"BUY":"SELL";
+  if(b.c-dir*risk<=0||b.c+dir*3*risk<=0){lastDecision=["Nieprawidłowy zakres ryzyka"];continue}
+  const s={id:b.t+":"+side+":v2",t:b.t,confirmed:b.end+1,side,price:b.c,stop:b.c-dir*risk,target:b.c+dir*3*risk,trigger:"Wybicie z potwierdzonym trendem i przepływem",reasons:["Nachylenie EMA 50 "+slope.toFixed(2)+" ATR; separacja EMA 9/21 "+separation.toFixed(2)+" ATR","Efektywność kierunku "+(100*efficiency).toFixed(0)+"%; wybicie "+breakDistance.toFixed(2)+" ATR","Wolumen "+a.relative.toFixed(2)+"×; agresywny przepływ "+a.flow.toFixed(1)+"%; RSI "+a.rsi.toFixed(1),"Korpus "+body.toFixed(2)+" ATR; zamknięcie w kierunkowej części świecy"],invalidation:"Wyjście na zamknięciu po naruszeniu ochrony, utracie trendu, osiągnięciu 3R lub po 48 świecach. Po +1R ochrona podąża za ceną.",model:MODEL,risk,rsi:a.rsi,relative:a.relative,atr:a.atr,flow:a.flow};
+  events.push(s);active={...s,index:i,trailing:s.stop,lastR:0};lastDecision=["Wszystkie filtry spełnione"];
+ }
+ return {...base,signals:events,active,trades,rejects,lastDecision,legacy:base.signals};
+}
+
+const api={strategy,intervals,valid,fromREST,fromWS,merge,derive,outcome,tradeOverlay,tradeCanUpdateQuote};if(typeof module!=="undefined")module.exports=api;else root.BTCSignal=api;
 })(typeof globalThis!=="undefined"?globalThis:this);
