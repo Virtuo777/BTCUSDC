@@ -53,7 +53,7 @@ def main():
               if(document.querySelector('#strategyMode').value!=='adaptive')throw Error('default experimental model not restored');
               if(!document.querySelector('#markerStatus').textContent)throw Error('marker state missing');
               if(!window.ForwardAudit)throw Error('forward audit script missing');
-              if(!document.querySelector('.forward-summary'))throw Error('forward audit view missing');
+              
               if(window.ForwardAudit.stats().entries!==0)throw Error('historical entries entered forward audit');
               if(!document.querySelector('#performanceStrip').textContent.includes('Trafność netto'))throw Error('performance missing');
               if(document.documentElement.scrollWidth>innerWidth+2)throw Error('horizontal page overflow '+innerWidth+' / '+document.documentElement.scrollWidth);
@@ -67,6 +67,10 @@ def main():
                 if(document.querySelector('#secondary').hidden||!document.querySelector('#panel').children.length)throw Error('empty view '+i);
                 if(/HTTP (403|404|451|429)|Traceback|Failed to fetch/.test(document.querySelector('#panel').textContent))throw Error('raw technical error visible '+i);
                 if(document.documentElement.scrollWidth>innerWidth+2)throw Error('view overflow '+i);
+                if(i===2&&!document.querySelector('.desk-kpis'))throw Error('analysis redesign missing');
+                if(i===3&&!document.querySelector('.news-list'))throw Error('news redesign missing');
+                if(i===4&&!document.querySelector('.desk-block'))throw Error('calendar redesign missing');
+                if(i===5&&(!document.querySelector('.research-link')||!document.querySelector('.forward-summary')))throw Error('history redesign missing');
               }
               document.querySelectorAll('#tabs button')[0].click();
               document.querySelector('#zoomIn').click();document.querySelector('#toggleEMA').click();
@@ -151,7 +155,7 @@ def main():
         http=ThreadingHTTPServer(("127.0.0.1",0),partial(SimpleHTTPRequestHandler,directory=str(docs)))
         Thread(target=http.serve_forever,daemon=True).start()
         try:
-            for size in ("1440,900","390,844"):
+            for size in ("1440,900","390,844","360,800"):
                 r=subprocess.run([chrome,"--window-size="+size,"--headless","--disable-gpu","--no-sandbox","--disable-dev-shm-usage","--disable-background-networking","--virtual-time-budget=12000","--dump-dom","--user-data-dir="+str(Path(tmp)/("chrome-"+size)),"http://127.0.0.1:"+str(http.server_port)+"/"],capture_output=True,text=True,timeout=75)
                 if r.returncode or 'data-test="PASS"' not in r.stdout:
                     reason=re.search(r'data-reason="([^"]*)"',r.stdout)

@@ -60,27 +60,27 @@ jobs:
         timeout-minutes: 1
         run: node tests/probe_live.js
       - name: Frozen model 30-day frequency diagnostic
-        if: github.event_name == 'push'
+        if: github.event_name == 'workflow_dispatch'
         continue-on-error: true
         timeout-minutes: 2
         run: node tests/validate_regime.js
       - name: Frozen walk-forward research (BTC and ETH context)
-        if: github.event_name == 'push'
+        if: github.event_name == 'workflow_dispatch'
         continue-on-error: true
         timeout-minutes: 3
         run: node tests/probe_walkforward.js
       - name: V6 two-window research against 10 percent target
-        if: github.event_name == 'push'
+        if: github.event_name == 'workflow_dispatch'
         continue-on-error: true
         timeout-minutes: 3
         run: node tests/probe_ensemble.js
       - name: V7 barrier payoff research on earlier windows
-        if: github.event_name == 'push'
+        if: github.event_name == 'workflow_dispatch'
         continue-on-error: true
         timeout-minutes: 3
         run: node tests/probe_barrier.js
       - name: V8 locked 48-candidate development screen
-        if: github.event_name == 'push'
+        if: github.event_name == 'workflow_dispatch'
         continue-on-error: true
         timeout-minutes: 3
         run: node tests/probe_screen.js
