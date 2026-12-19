@@ -52,9 +52,13 @@ def main():
               if(document.documentElement.scrollWidth>innerWidth+2)throw Error('horizontal page overflow '+innerWidth+' / '+document.documentElement.scrollWidth);
               if(!document.querySelector('#ohlc .ohlc-item')||!document.querySelector('#emaLegend span'))throw Error('structured chart readout missing');
               if(document.querySelectorAll('#tabs button').length!==7||document.querySelectorAll('#ranges button').length!==7)throw Error('navigation count');
+              state.errors.ticker='HTTP 404';
+              state.context.news=state.context.news||{};state.context.news.errors={test:'HTTP 404'};
+              state.context.calendar=state.context.calendar||{items:[]};state.context.calendar.error='HTTP 403';
               for(let i=1;i<7;i++){
                 document.querySelectorAll('#tabs button')[i].click();
                 if(document.querySelector('#secondary').hidden||!document.querySelector('#panel').children.length)throw Error('empty view '+i);
+                if(/HTTP (403|404|451|429)|Traceback|Failed to fetch/.test(document.querySelector('#panel').textContent))throw Error('raw technical error visible '+i);
                 if(document.documentElement.scrollWidth>innerWidth+2)throw Error('view overflow '+i);
               }
               document.querySelectorAll('#tabs button')[0].click();
