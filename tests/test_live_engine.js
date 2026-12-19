@@ -93,3 +93,16 @@ const v3bars=Array.from({length:220},(_,i)=>{const base=100+Math.floor(i/2)*.08;
 const events3=E.adaptive(v3bars,step).signals;
 for(let i=100;i<v3bars.length;i++)assert.deepEqual(E.adaptive(v3bars.slice(0,i+1),step).signals,events3.filter(x=>x.t<=v3bars[i].t));
 console.log("Adaptive V3 causal context, flat range, next-open P&L and prefix invariance PASS");
+
+assert.equal(E.regime(flat,step).signals.length,0);
+const frozen=E.regime(v3bars,step).signals;
+for(let i=100;i<v3bars.length;i++)assert.deepEqual(E.regime(v3bars.slice(0,i+1),step).signals,frozen.filter(x=>x.t<=v3bars[i].t));
+assert.equal(E.contextAt([{at:100,stamp:0,book:{at:100,spread:.01}}],200,1).bookKnown,true);
+assert.equal(E.contextAt([{at:100,stamp:0}],200,1).bookKnown,false);
+assert.equal(E.contextAt([{at:7200100,stamp:0}],7200200,1).known,false);
+const seed={id:"test-live",t:100*step,side:"BUY",price:100,risk:1,stop:99,target:102.5,trailing:99,peakR:0,setup:"trend",model:"regime-v4.0"};
+const seeded=Array.from({length:102},(_,i)=>bar(i,100,100+(i%2?.02:-.02)));
+seeded[101]=bar(101,100,98);
+const exit4=E.regime(seeded,step,{onlyLast:true,seed:{active:seed}});
+assert.equal(exit4.signals.length,1);assert.equal(exit4.signals[0].side,"EXIT");assert.equal(exit4.signals[0].reason,"STOP");
+console.log("V4 PASS: causal prefixes, range abstention, context age, seeded forward exit");
