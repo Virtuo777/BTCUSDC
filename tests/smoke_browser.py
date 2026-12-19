@@ -50,6 +50,8 @@ def main():
               if(typeof state==='undefined'||!state.bars.length)return;
               drawChart();
               if(!document.querySelector('#chart [data-candle]'))throw Error('snapshot candles missing');
+              if(document.querySelector('#strategyMode').value!=='adaptive')throw Error('default experimental model not restored');
+              if(!document.querySelector('#markerStatus').textContent)throw Error('marker state missing');
               if(!window.ForwardAudit)throw Error('forward audit script missing');
               if(!document.querySelector('.forward-summary'))throw Error('forward audit view missing');
               if(window.ForwardAudit.stats().entries!==0)throw Error('historical entries entered forward audit');
@@ -108,6 +110,21 @@ def main():
               exitMarker.dispatchEvent(new MouseEvent('click',{bubbles:true}));
               if(!document.querySelector('#dialogBody').textContent.includes('zamknął plan'))throw Error('EXIT explanation missing');
               document.querySelector('#closeDialog').click();
+              document.querySelector('#strategyMode').value='adaptive';
+              const zz=Array.from({length:160},(_,i)=>{const b=100+Math.floor(i/2)*.08;return make2(i,b,b+(i%2===0?.12:-.04))});
+              const top3=Math.max(...zz.slice(-20).map(b=>b.h)),b3=make2(160,zz.at(-1).c,top3+.13,3);b3.h=b3.c+.04;b3.l=b3.o-.04;zz.push(b3);
+              // Keep fixture historical relative to the browser's observation time.
+              const shift=1000*step2;for(const b of zz){b.t-=shift;b.end-=shift}
+              state.bars=zz;state.offset=0;state.window=100;recalc();drawChart();
+              if(!state.calc.active||!document.querySelector('#chart [data-marker]'))throw Error('V3 BUY missing');
+              const p3=state.calc.active,exit3=make2(161,p3.price,p3.stop-.1,2);exit3.t-=shift;exit3.end-=shift;
+              state.bars=[...zz,exit3];recalc();drawChart();
+              if(![...document.querySelectorAll('#chart [data-marker]')].some(x=>x.textContent.trim()==='EXIT'))throw Error('V3 EXIT missing');
+              state.window=25;state.offset=100;drawChart();
+              if(document.querySelector('#chart [data-marker]'))throw Error('unexpected offscreen marker');
+              document.querySelector('#lastSignal').click();drawChart();
+              if(![...document.querySelectorAll('#chart [data-marker]')].some(x=>x.textContent.trim()==='EXIT'))throw Error('jump to last signal failed');
+              if(!document.querySelector('#markerStatus').textContent.includes('EXIT 1'))throw Error('marker count wrong');
               clearInterval(timer);clearTimeout(deadline);
               document.body.dataset.test='PASS';
             }

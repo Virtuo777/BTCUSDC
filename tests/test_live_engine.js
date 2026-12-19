@@ -123,3 +123,5 @@ console.log("V4 positive BUY/SELL and fresh-context/event veto PASS");
 assert.ok(E.contextAt([{...snap4,venue:{at:snap4.at,difference:.8}}],b4.end+1,1).blocks.some(s=>s.includes("giełdami")));
 assert.ok(!E.contextAt([{...snap4,venue:{at:snap4.at-180000,difference:.8}}],b4.end+1,1).blocks.some(s=>s.includes("giełdami")));
 console.log("Cross-venue risk veto only on recent verified comparison PASS");
+
+const view3=E.adaptive(r4,step);assert.equal(view3.signals.at(-1).side,"BUY");const entry3=view3.signals.at(-1);assert.equal(E.adaptive([...r4,bar(161,entry3.price,entry3.stop-.1,2)],step).signals.at(-1).side,"EXIT");assert.equal(E.adaptive(mirrored4,step).signals.at(-1).side,"SELL");console.log("Restored V3 view: BUY, SELL and EXIT verified");
