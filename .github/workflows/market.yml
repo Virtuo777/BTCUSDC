@@ -49,6 +49,11 @@ jobs:
       - name: Browser smoke test
         if: github.event_name != 'schedule'
         run: python tests/smoke_browser.py
+      - name: Real Binance BTCUSDC stream diagnostic
+        if: github.event_name != 'schedule'
+        continue-on-error: true
+        timeout-minutes: 1
+        run: node tests/probe_live.js
       - name: Save hourly data
         if: github.event_name != 'push'
         run: |

@@ -24,3 +24,15 @@ const produced=E.derive([...shaped,candidate],step).signals;
 assert.ok(produced.some(s=>s.t===candidate.t&&s.side==="BUY"),"confirmed volume breakout should produce BUY");
 assert.ok(!E.derive([...shaped,{...candidate,closed:false}],step).signals.some(s=>s.t===candidate.t));
 console.log("Live engine tests PASS: validation, no open candle, no lookahead, stop-first, gaps");
+
+const official={...bar(10,100,101,2,false),buy:1};
+const trade=(id,price,qty=1)=>({id,price,qty,time:official.t+1000,maker:false});
+let overlay=E.tradeOverlay(official,100,[trade(100,999),trade(101,105,.5),trade(102,99,.25)]);
+assert.equal(overlay.applied,2);assert.equal(overlay.bar.c,99);assert.equal(overlay.bar.h,105);assert.equal(overlay.bar.l,99);assert.equal(overlay.bar.v,2.75);assert.equal(official.c,101);
+assert.equal(E.tradeOverlay(official,100,[trade(102,999)]).gap,true);
+assert.equal(E.tradeOverlay({...official,closed:true},100,[trade(101,999)]).applied,0);
+assert.equal(E.tradeOverlay(official,100,[{...trade(101,999),time:official.end+1}]).applied,0);
+assert.equal(E.tradeOverlay(official,100,[trade(101,105),trade(101,105)]).applied,1);
+assert.equal(produced.find(s=>s.t===candidate.t).confirmed,candidate.end+1);
+assert.equal(produced.find(s=>s.t===candidate.t).price,candidate.c);
+console.log("PASS: exact signal close/price; sequential trade OHLCV overlay; gaps, duplicates, closed bars");
