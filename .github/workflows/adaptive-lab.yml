@@ -1,0 +1,119 @@
+name: BTCUSDC Adaptive Learning Lab
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/adaptive-lab.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: btcusdc-adaptive-lab
+  cancel-in-progress: false
+jobs:
+  initialize:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - run: node tests/test_learner.js
+      - run: node research/adaptive_run.js history
+      - uses: actions/upload-artifact@v4
+        with:
+          name: adaptive-init
+          path: adaptive-output/
+  observe1:
+    needs: initialize
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with:
+          name: adaptive-init
+          path: adaptive-output
+      - run: python research/adaptive_collect.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: adaptive-checkpoint-1
+          path: adaptive-output/
+  observe2:
+    needs: observe1
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with:
+          name: adaptive-checkpoint-1
+          path: adaptive-output
+      - run: python research/adaptive_collect.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: adaptive-checkpoint-2
+          path: adaptive-output/
+  observe3:
+    needs: observe2
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with:
+          name: adaptive-checkpoint-2
+          path: adaptive-output
+      - run: python research/adaptive_collect.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: adaptive-checkpoint-3
+          path: adaptive-output/
+  observe4:
+    needs: observe3
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with:
+          name: adaptive-checkpoint-3
+          path: adaptive-output
+      - run: python research/adaptive_collect.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: adaptive-checkpoint-4
+          path: adaptive-output/
+  observe5:
+    needs: observe4
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with:
+          name: adaptive-checkpoint-4
+          path: adaptive-output
+      - run: python research/adaptive_collect.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: adaptive-checkpoint-5
+          path: adaptive-output/
+  report:
+    needs: observe5
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with:
+          name: adaptive-checkpoint-5
+          path: adaptive-output
+      - run: node research/adaptive_run.js finish
+      - uses: actions/upload-artifact@v4
+        with:
+          name: adaptive-final-report
+          path: adaptive-output/

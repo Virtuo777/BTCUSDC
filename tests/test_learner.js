@@ -1,0 +1,15 @@
+"use strict";
+const assert=require("node:assert/strict"),A=require("../research/learner.js"),S=A.STEP;
+const sample=(i,context={})=>({t:i*S,price:100+i*.1,x:Array(19).fill(.3),context});
+const s=A.state();A.tick(s,sample(0),true);A.tick(s,sample(1),true);for(let i=2;i<=12;i++)A.tick(s,sample(i),true);
+assert.equal(s.arms[0].models[0].updates,0);A.tick(s,sample(13),true);assert.equal(s.arms[0].models[0].updates,1);
+assert.ok(s.arms[0].models[0].w.some(v=>v!==0));A.reset(s);A.extend(s);assert.equal(s.arms.length,10);
+const frozen=JSON.stringify(s.arms[0].models);for(let i=0;i<30;i++)A.tick(s,sample(i,{book:20,news:7}));
+assert.equal(JSON.stringify(s.arms[0].models),frozen);assert.ok(s.arms[2].models[0].updates>s.arms[0].models[0].updates);
+assert.notDeepEqual(s.arms[3].models[0].w,s.arms[4].models[0].w);
+assert.equal(A.vec(Array(19).fill(0),{book:20},"full",["book"])[20],0);
+assert.ok(A.payoff(100,100,1)<0);assert.equal(A.choose([0,0,0],100),null);
+const before=JSON.stringify(s);assert.equal(A.tick(s,sample(29)),null);assert.equal(JSON.stringify(s),before);
+A.tick(s,sample(40));assert.equal(s.gaps,1);assert.equal(s.queue.length,1);
+const z=A.state();for(let i=0;i<200;i++)A.tick(z,sample(i),true);const report=A.summary(z,1);assert.ok(report.maturedLabels>0);assert.equal(report.liveApproved,false);
+console.log("ADAPTIVE PASS: matured labels only, frozen baseline, actual updates, context ablation, gaps, friction, no live promotion");
